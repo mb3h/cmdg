@@ -12,6 +12,8 @@ typedef struct {
 void bpp8_resize (bpp8 *this_,
                   /*u15*/ uint16_t width, /*u17*/ uint32_t height,
                   uint8_t pad_val);
+const void *bpp8_ref_line (bpp8 *this_,
+                           /*u17*/ uint32_t y);
 uint8_t bpp8_get (bpp8 *this_,
                   /*u15*/ uint16_t x, /*u17*/ uint32_t y);
 void bpp8_set (bpp8 *this_,

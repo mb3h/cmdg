@@ -47,6 +47,102 @@ printf (VTRR "ASSERT" VTO ": " #expr " [%s]" "\n", __func__); \
 #define header_bug  assert
 
 ///////////////////////////////////////////////////////////////
+// public (utility)
+
+u1 bpp1le_get (const void *bits_, unsigned n)
+{
+const u8 *a = (const u8 *)bits_;
+#if 1
+	return 1 & a[n];
+
+#else
+u8 o
+	= a[n / 8];
+	return 1 & o >> n % 8;
+
+#endif // TODO: right 1-bit coding and testing
+}
+
+/* @retval 0:found at [+0,b0]
+           1:found at [+0,b1]
+           ...
+           n-1:found at [+(n-1)/8,b<(n-1)%8>]
+           n: not found
+   @remark N*8+0..+7 = bits_[N].LSB..MSB(b0..b7) (not MSB..LSB) */
+unsigned bpp1le_find (const void *bits_, unsigned n_max, u1 b)
+{
+caller_bug(0 == b) // PENDING: searching 0 only tested
+
+const u8 *a = (const u8 *)bits_;
+#if 1
+unsigned n;
+	for (n = 0; n < n_max; ++n)
+		if (b == a[n])
+			break;
+	if (! (n < n_max))
+		return n_max; // not found
+	return n;
+
+#else
+unsigned i_max, n;
+	i_max = n_max % 8, n_max /= 8;
+	for (n = 0; n < n_max; ++n)
+		if ((/*1 == b ? 0x00 :*/ 0xff) != a[n])
+			break;
+	if (! (n < n_max))
+		return n_max; // not found
+
+	for (i = 0; i < i_max; --i)
+		if (/*b ==*/ (1 & a[n] >> i -1))
+			break;
+	return n * 8 +i;
+#endif // TODO: right 1-bit coding and testing
+}
+
+/* @retval 0:found at [+0,b0]
+           1:found at [+0,b1]
+           ...
+           n-1:found at [+(n-1)/8,b<(n-1)%8>]
+           n: not found
+   @remark N*8+0..+7 = bits_[N].LSB..MSB(b0..b7) (not MSB..LSB) */
+unsigned bpp1le_rfind (const void *bits_, unsigned n_max, u1 b)
+{
+caller_bug(1 == b) // PENDING: searching 1 only tested
+
+const u8 *a = (const u8 *)bits_;
+#if 1
+unsigned n;
+	for (n = n_max; 0 < n; --n)
+		if (/*b ==*/ a[n -1])
+			break;
+	if (! (0 < n))
+		return n_max; // not found
+	return n -1;
+
+#else
+unsigned i, n;
+	i = n_max % 8, n = n_max / 8;
+	for (; 0 < i; --i)
+		if (/*b ==*/ (1 & a[n] >> i -1))
+			break;
+	if (0 < i)
+		return n * 8 +i;
+		
+	for (; 0 < n; --n)
+		if (/*(b ? 0x00 : 0xff) !=*/ a[n -1])
+			break;
+	if (! (0 < n))
+		return n_max; // not found
+
+	--n;
+	for (i = 8; 0 < i; --i)
+		if (/*b ==*/ (1 & a[n] >> i -1))
+			break;
+	return n * 8 +i;
+#endif // TODO: right 1-bit coding and testing
+}
+
+///////////////////////////////////////////////////////////////
 // object memory
 
 typedef struct {
@@ -57,14 +153,30 @@ typedef struct {
 } bpp1_s;
 
 ///////////////////////////////////////////////////////////////
+// local
+
+static u8 *_getptr (bpp1_s *m_, u17 y)
+{
+unsigned index
+	= y * m_->x_size;
+caller_bug(index < m_->byte_size)
+	if (! (index < m_->byte_size))
+		return NULL; // safety
+u8 *retval
+	= &m_->values[index];
+	return retval;
+}
+
+///////////////////////////////////////////////////////////////
 // readability sugar
 
-#define _resize bpp1_resize
-#define _get    bpp1_get
-#define _set    bpp1_set
-#define _copy   bpp1_copy
-#define _read   bpp1_read
-#define _write  bpp1_write
+#define _resize   bpp1_resize
+#define _ref_line bpp1_ref_line
+#define _get      bpp1_get
+#define _set      bpp1_set
+#define _copy     bpp1_copy
+#define _read     bpp1_read
+#define _write    bpp1_write
 
 ///////////////////////////////////////////////////////////////
 // public
@@ -118,17 +230,25 @@ u17 y;
 	m_->x_size = width, m_->y_size = height;
 }
 
+const void *_ref_line (bpp1 *this_, u17 y)
+{
+bpp1_s *m_ = (bpp1_s *)this_;
+
+u8 *line
+	= _getptr (m_, y);
+	return line;
+}
+
 u1 _get (bpp1 *this_, u15 x, u17 y)
 {
 bpp1_s *m_ = (bpp1_s *)this_;
 
-unsigned index
-	= y * m_->x_size + x;
-caller_bug(index < m_->byte_size)
-	if (! (index < m_->byte_size))
+u8 *line
+	= _getptr (m_, y);
+	if (NULL == line)
 		return 0x00; // safety
 u8 retval
-	= m_->values[index];
+	= line[x];
 	return retval;
 }
 

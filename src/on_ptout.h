@@ -20,6 +20,8 @@ typedef struct {
                          /*u12*/ uint16_t width,
 	                      /*u12*/ uint16_t height,
 	                      GdkWindow *window, GdkGC *fgcl_gc);
+	_Bool (*on_backlog_key_gdk2) (uint16_t keycode,
+	                              /*u1*/ uint8_t is_keydown);
 } READABILITY_SUGAR_ON_PTOUT;
 extern const READABILITY_SUGAR_ON_PTOUT *on_ptout;
 

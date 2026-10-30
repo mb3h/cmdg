@@ -5,6 +5,7 @@
 #include "pseudo_vt100.h"
 
 #include <gtk/gtk.h>
+#include <gdk/gdkkeysyms.h> // GDK_Escape
 #include "gtk2_windowing.h"
 #include "on_ptout.h"
 #include "gtk2_font.h"
@@ -99,6 +100,21 @@ GtkWindow *root_window
 	return root_window;
 }
 
+static u24 _gtk_menu_get_bgcl24 (GtkWidget *widget)
+{
+GtkStyle *st
+	= widget->style;
+flow_bug(st->bg_gc[GTK_STATE_NORMAL])
+	if (NULL == st->bg_gc[GTK_STATE_NORMAL])
+		return 0x000000;
+
+u24 bgcl24
+	= 0xff0000 & st->bg[GTK_STATE_NORMAL].red   << 8
+	| 0x00ff00 & st->bg[GTK_STATE_NORMAL].green
+	| 0x0000ff & st->bg[GTK_STATE_NORMAL].blue  >> 8;
+	return bgcl24;
+}
+
 ///////////////////////////////////////////////////////////////
 // utility
 
@@ -137,6 +153,7 @@ typedef struct {
 	GtkDrawingArea *da;
 	GtkDrawingArea *da_statusbar;
 	PangoLayout *da_statusbar_layout;
+	GtkMenuBar *menubar;
 	void (*on_gui_resized) (u12 da_width, u12 da_height);
 	u16 da_width;
 	u16 da_height;
@@ -147,9 +164,11 @@ typedef struct {
 //	u8 is_gdk_exposed_menubar   :1;
 	u8 is_gdk_exposed_statusbar :1;
 	u8 is_da_resizing_started   :1;
-	u8 padding                  :4;
+	u8 is_backlog_mode          :1;
+	u8 padding                  :3;
 	u8 statusbar_lf_width;
 	u8 statusbar_lf_height;
+	u24 statusbar_bgcl24;
 	bool is_waiting_idle;
 	bool app_destroyed;
 #ifdef __i386__
@@ -469,8 +488,21 @@ unsigned text_not_drawn
 		exposed_width -= text_not_drawn * m_->statusbar_lf_width;
 	}
 
+	// PangoLayout: text
 	pango_layout_set_text (layout, s +skip,
 	                       exposed_width / m_->statusbar_lf_width);
+
+	// PangoLayout: background color
+PangoAttrList *attr_list
+	= pango_attr_list_new ();
+GdkColor bgcl;
+	_gdk_color_from_rgb24 (&bgcl, m_->statusbar_bgcl24);
+PangoAttribute *attr
+	= pango_attr_background_new (bgcl.red, bgcl.green,
+	                             bgcl.blue);
+	pango_attr_list_insert (attr_list, attr);
+	pango_layout_set_attributes (layout, attr_list);
+	pango_attr_list_unref (attr_list);
 
 	// GdkGC: text color
 	gdk_gc_set_foreground (fgcl_gc, &fgcl);
@@ -487,6 +519,65 @@ gint y
 	cairo_destroy (cr);
 }
 
+static void _draw_backlog_mode (GdkWindow *window,
+                                GdkGC *fgcl_gc,
+                                PangoLayout *layout,
+                                int exposed_x,
+                                int exposed_width)
+{
+gtk2_windowing_s *m_ = &s_singlton;
+
+static const unsigned edge_pitch = 1;
+static const char *mode_cstr = "backlog";
+int drawing_x = 0;
+int drawing_width
+	= m_->statusbar_lf_width * ustrlen(mode_cstr) +edge_pitch * 2;
+	if (drawing_x +drawing_width <= exposed_x)
+		return;
+	if (exposed_x +exposed_width <= drawing_x)
+		return;
+
+	// normal mode
+	if (!m_->is_backlog_mode)
+		return;
+
+	// backlog mode
+u24 fgcl24 = MONO(0);
+cairo_t *cr
+	= gdk_cairo_create (GDK_DRAWABLE(window));
+
+	// PangoLayout: text
+	pango_layout_set_text (layout, mode_cstr, ustrlen(mode_cstr));
+
+	// PangoLayout: background color
+PangoAttrList *list
+	= pango_attr_list_new ();
+GdkColor bgcl;
+	_gdk_color_from_rgb24 (&bgcl, RGB24(0,255,0));
+PangoAttribute *attr
+	= pango_attr_background_new (bgcl.red, bgcl.green,
+	                             bgcl.blue);
+	pango_attr_list_insert (list, attr);
+	pango_layout_set_attributes (layout, list);
+	pango_attr_list_unref (list);
+
+	// GdkGC: text color
+GdkColor fgcl;
+	_gdk_color_from_rgb24 (&fgcl, MONO(0));
+	gdk_gc_set_foreground (fgcl_gc, &fgcl);
+
+	// gdk: drawing
+gint y
+	= max(m_->da_statusbar_height,
+	      m_->statusbar_lf_height +edge_pitch * 2)
+	-    (m_->statusbar_lf_height +edge_pitch);
+	gdk_draw_layout (GDK_DRAWABLE(window),
+	                 fgcl_gc,
+	                 drawing_x +edge_pitch, y, layout);
+
+	cairo_destroy (cr);
+}
+
 static gint _on_expose_statusbar (GtkWidget *statusbar,
                                   GdkEventExpose *event,
                                   gpointer data)
@@ -496,7 +587,14 @@ gtk2_windowing_s *m_ = &s_singlton;
 	m_->is_gdk_exposed_statusbar = 1;
 GdkGC *fgcl_gc
 	= statusbar->style->text_gc[statusbar->state];
-	_draw_memory_usage (event->window, fgcl_gc, m_->da_statusbar_layout, event->area.x, event->area.width);
+	_draw_memory_usage (event->window, fgcl_gc,
+	                    m_->da_statusbar_layout,
+	                    event->area.x,
+	                    event->area.width);
+	_draw_backlog_mode (event->window, fgcl_gc,
+	                    m_->da_statusbar_layout,
+	                    event->area.x,
+	                    event->area.width);
 	return FALSE; // CHECKED: TRUE also doesn't break event chain
 }
 
@@ -513,18 +611,46 @@ unexpected(1 == 0)
 	}
 u16 keycode
 	= (u16)event->keyval;
+
+	// backlog mode support
+u1 is_normal_mode
+	= !(m_->is_backlog_mode) ? TRUE : FALSE;
+
 	switch (event->type) {
 	case GDK_KEY_PRESS:
-		if (m_->on_key_gdk2 && m_->on_key_gdk2 (keycode, 1))
-			return TRUE;
-		break;
+		if (is_normal_mode)
+			break;
+		// backlog mode
+//bool backlog_mode_continued =
+		on_ptout->on_backlog_key_gdk2 (keycode, 1);
+		return TRUE;
 	case GDK_KEY_RELEASE:
-		if (m_->on_key_gdk2 && m_->on_key_gdk2 (keycode, 0))
+		if (is_normal_mode)
+			break;
+		// backlog mode
+bool backlog_mode_continued
+		= on_ptout->on_backlog_key_gdk2 (keycode, 0);
+		if (!backlog_mode_continued) {
+			m_->is_backlog_mode = FALSE;
+GdkWindow *window
+			= GTK_WIDGET(m_->da_statusbar)->window;
+			gdk_window_invalidate_rect (window, NULL, FALSE);
 			return TRUE;
-		break;
+		}
+		return TRUE;
 	default:
 unexpected(2 == 0)
-		break;
+		return FALSE;
+	}
+
+	// normal mode
+	if (m_->on_key_gdk2) {
+u1 is_keydown
+		= (GDK_KEY_PRESS == event->type) ? 1 : 0;
+bool keydown_and_vt100_convertable_and_write_succeeded
+		= m_->on_key_gdk2 (keycode, is_keydown);
+		if (keydown_and_vt100_convertable_and_write_succeeded)
+			return TRUE;
 	}
 	return FALSE;
 }
@@ -540,6 +666,21 @@ unexpected(menu_item)
 GtkWindow *app
 	= _gtk_widget_get_root_window (menu_item);
 	gtk_widget_destroy (GTK_WIDGET(app)); // causes GDK_DESTROY(1)
+}
+
+static void _on_edit_backlog (gpointer data, guint action,
+                              GtkWidget *menu_item)
+{
+unexpected(menu_item)
+
+gtk2_windowing_s *m_ = &s_singlton;
+u1 still_worked
+	= (m_->is_backlog_mode) ? TRUE : FALSE;
+	if (still_worked)
+		return;
+	m_->is_backlog_mode = TRUE;
+	gdk_window_invalidate_rect (GTK_WIDGET(m_->da_statusbar)->window,
+	                            NULL, FALSE);
 }
 
 ///////////////////////////////////////////////////////////////
@@ -583,12 +724,16 @@ GtkWidget *vbox
 GtkItemFactoryEntry menu_items[] = { {
 	/* .path .accelerator .callback .callback_action .item_type
 	   .extra_data */
-	"/_File", NULL, NULL, 0, "<Branch>"
+	"/_File", NULL, NULL, 0, "<Branch>",
 }, {
 	"/File/Quit", "<CTRL>Q", _on_quit_memnu, 0, "<StockItem>",
 	GTK_STOCK_QUIT
 }, {
-	"/_Options", NULL, NULL, 0, "<Branch>"
+	"/_Edit", NULL, NULL, 0, "<Branch>",
+}, {
+	"/_Edit/Back_log", NULL, _on_edit_backlog,
+}, {
+	"/_Options", NULL, NULL, 0, "<Branch>",
 } };
 GtkAccelGroup *accel_group
 	= gtk_accel_group_new ();
@@ -602,7 +747,8 @@ GtkItemFactory *factory
 	                               (void *)NULL);
 GtkWidget *menubar
 	= gtk_item_factory_get_widget (factory, "<Main>");
-	gtk_box_pack_start (GTK_BOX(vbox), GTK_WIDGET(menubar), FALSE, FALSE, 0);
+	gtk_box_pack_start (GTK_BOX(vbox), GTK_WIDGET(menubar),
+	                    FALSE, FALSE, 0);
 	gtk_widget_show (GTK_WIDGET(menubar));
 
 	//    GtkBox(V) (2/3) GtkDrawingArea
@@ -642,6 +788,7 @@ GtkWidget *statusbar
 	m_->da = GTK_DRAWING_AREA(da);
 	m_->da_statusbar = GTK_DRAWING_AREA(statusbar);
 	m_->da_statusbar_height = statusbar_height;
+	m_->menubar = GTK_MENU_BAR(menubar);
 	m_->on_gui_resized = on_gui_resized;
 	return true;
 }
@@ -659,6 +806,8 @@ caller_bug(statusbar_font_name)
 	gtk_widget_set_size_request (GTK_WIDGET(m_->da),
 	                             da_width, da_height); // PENDING: (*3)
 	gtk_widget_show_all (GTK_WIDGET(m_->app));
+u24 menubar_bgcl24
+	 = _gtk_menu_get_bgcl24 (GTK_WIDGET(m_->menubar));
 
 GdkColor bgcl;
 	_gdk_color_from_rgb24 (&bgcl, bgcl24);
@@ -670,6 +819,7 @@ FONT_SIZE font;
 	m_->statusbar_lf_width = (u8)font.approximate_digit_width;
 	m_->statusbar_lf_height = (u8)(max(font.height,
 	                                   font.ascent + font.descent));
+	m_->statusbar_bgcl24 = menubar_bgcl24;
 
 	return m_->da;
 }

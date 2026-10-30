@@ -14,8 +14,8 @@ cmdg_SOURCES = cmdg.c appconst.h \
                conf.h \
                gdk2_keyin.c pseudo_vt100.c gtk2_windowing.c \
                gdk2_keyin.h pseudo_vt100.h gtk2_windowing.h \
-               on_ptout.c vt100_parser.c \
-               on_ptout.h vt100_parser.h \
+               on_ptout.c text_backlog.c vt100_parser.c \
+               on_ptout.h text_backlog.h vt100_parser.h \
                gtk2_font.c image_backlog.c \
                gtk2_font.h image_backlog.h \
                bpp1.c bpp8.c bpp16.c bpp32.c \

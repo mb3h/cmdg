@@ -9,6 +9,8 @@
 #include "gdk2_keyin.h"
 #include "pseudo_vt100.h"
 
+#include <gdk/gdkkeysyms.h> // GDK_Left ...
+
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h> // exit
@@ -99,16 +101,17 @@ u8 ansi8;
 		return ansi8;
 	}
 
-//assert(0xff == hi8)
-u8 low8 = 0xff & keycode;
+	if (! (0xff == hi8))
+		return 0; // not 00XX and FFXX, do nothing
 u8 mask;
-	switch (low8) {
+	switch (keycode) {
 	// meta key
-	case 0xE9: case 0xEA: case 0xE3: case 0xE4:
-		mask =   (0xE9 == low8) ?   LALT
-		     :   (0xEA == low8) ?   RALT
-		     :   (0xE3 == low8) ?   LCTRL
-		     : /*(0xE4 == low8) ?*/ RCTRL
+	case     GDK_Alt_L: case     GDK_Alt_R: // ffe9 ffea
+	case GDK_Control_L: case GDK_Control_R: // ffe3 ffe4
+		mask =   (    GDK_Alt_L == keycode) ?   LALT
+		     :   (    GDK_Alt_R == keycode) ?   RALT
+		     :   (GDK_Control_L == keycode) ?   LCTRL
+		     : /*(GDK_Control_R == keycode) ?*/ RCTRL
 		     ;
 		if (is_keydown)
 			*keyshift |= mask;
@@ -117,13 +120,13 @@ u8 mask;
 		return 0; // state changed only
 
 	// BS TAB ENTER ESC
-	case 0x08:
-	case 0x09:
-	case 0x0D:
-	case 0x1B:
+	case GDK_BackSpace: // ff08
+	case GDK_Tab:       // ff09
+	case GDK_Return:    // ff0d
+	case GDK_Escape:    // ff1b
 		if (!is_keydown)
 			return 0; // key up, do nothing
-		return low8; // bypass
+		return 0x00ff & keycode; // bypass
 
 	// others
 	default:
@@ -132,23 +135,23 @@ u8 mask;
 
 	// convert into vt100 escape sequence
 static const struct {
-	u8 low8;
+	u16 keycode;
 	u32 vt100;
 } t[] = {
-	  { 0x51, '\033' | '[' << 8 | 'D' << 16 } //  left arrow key
-	, { 0x52, '\033' | '[' << 8 | 'A' << 16 } //    up arrow key
-	, { 0x53, '\033' | '[' << 8 | 'C' << 16 } // right arrow key
-	, { 0x54, '\033' | '[' << 8 | 'B' << 16 } //  down arrow key
-	, { 0xff, '\033' | '[' << 8 | '3' << 16 | '\176' << 24 } // DEL
+	  { GDK_Left  , '\033' | '[' << 8 | 'D' << 16 } // ff51
+	, { GDK_Up    , '\033' | '[' << 8 | 'A' << 16 } // ff52
+	, { GDK_Right , '\033' | '[' << 8 | 'C' << 16 } // ff53
+	, { GDK_Down  , '\033' | '[' << 8 | 'B' << 16 } // ff54
+	, { GDK_Delete, '\033' | '[' << 8 | '3' << 16 | '\176' << 24 } // ffff
 };
 unsigned i;
 	for (i = 0; i < arraycountof(t); ++i)
-		if (t[i].low8 == low8) {
+		if (t[i].keycode == keycode) {
 			if (!is_keydown)
 				return 0; // key up, do nothing
 			return t[i].vt100;
 		}
-	return 0; // igonre keycode, do nothing
+	return 0; // unknown FFXX, do nothing
 }
 
 ///////////////////////////////////////////////////////////////

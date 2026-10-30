@@ -175,7 +175,8 @@ u16 i;
 // singlton memory
 
 typedef struct {
-	u16 y_grid, x_grid;
+	u24 y_grid;
+	u16 x_grid;
 	u8 *image;
 } entry_s;
 
@@ -184,7 +185,8 @@ typedef struct {
 	unsigned list_max, list_len;
 	u8 grid_width, grid_height;
 	// streaming work
-	u16 x_grid, y_grid;
+	u16 x_grid;
+	u24 y_grid;
 	u32 image_len;
 	unsigned total_received;
 	u8 bmphdr[0x36];
@@ -241,7 +243,7 @@ unsigned needed_max = pow2_ge(now_len +len);
 }
 
 static entry_s *_list_seek (gtk2_image_s *m_,
-                            u16 x_grid, u16 y_grid,
+                            u16 x_grid, u24 y_grid,
                             u16 *img_width_, u16 *img_height_)
 {
 flow_bug(0 < m_->grid_width && 0 < m_->grid_height)
@@ -257,7 +259,7 @@ entry_s *p = &m_->list[i];
 		if (! (p->y_grid <= y_grid))
 			continue;
 		img_height = load_le16 (p->image +0x16);
-u16 bottom_grid
+u24 bottom_grid
 		= p->y_grid +ALIGN(m_->grid_height, img_height)
 		                 / m_->grid_height; // round up
 		if (! (y_grid < bottom_grid))
@@ -296,7 +298,7 @@ gtk2_image_s *m_ = &s_singlton;
 	m_->grid_height = height;
 }
 
-static void _setpos (u16 x_grid, u16 y_grid)
+static void _setpos (u16 x_grid, u24 y_grid)
 {
 gtk2_image_s *m_ = &s_singlton;
 
@@ -392,7 +394,7 @@ entry_s *appending
 	return (unsigned)(p -buf);
 }
 
-static bool _tellpos (u16 *x_grid_, u16 *y_grid_,
+static bool _tellpos (u16 *x_grid_, u24 *y_grid_,
                       u16 *width_grid, u16 *height_grid)
 {
 gtk2_image_s *m_ = &s_singlton;
@@ -421,17 +423,19 @@ u16 x
 u16 right_grid
 	= ALIGN(m_->grid_width, x + img_width)
 	      / m_->grid_width; // round up
-u16 bottom_grid
+u24 bottom_grid
 	= p->y_grid + ALIGN(m_->grid_height, img_height)
 	                  / m_->grid_height; // round up
 	if (width_grid)
 		*width_grid = right_grid - x_grid;
-	if (height_grid)
-		*height_grid = bottom_grid - p->y_grid;
+	if (height_grid) {
+flow_bug(bottom_grid < p->y_grid +0x10000)
+		*height_grid = (u16)(bottom_grid - p->y_grid);
+	}
 	return true;
 }
 
-static bool _clip_from (u16 x_grid, u16 y_grid,
+static bool _clip_from (u16 x_grid, u24 y_grid,
                         u24 xy_not_enough_cl24,
                         void *bpp24_image)
 {
@@ -451,7 +455,7 @@ u1 present_or_absent_only
 	if (present_or_absent_only)
 		return true;
 
-u16 clip_x, clip_y;
+u16 clip_x; u24 clip_y;
 	clip_x = (x_grid -p->x_grid) * m_->grid_width;
 	clip_y = (y_grid -p->y_grid) * m_->grid_height;
 u16 img_align, clip_align;

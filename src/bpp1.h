@@ -16,6 +16,8 @@ typedef struct {
 void bpp1_resize (bpp1 *this_,
                   /*u15*/ uint16_t width, /*u17*/ uint32_t height,
                   /*u1*/ uint8_t pad_val);
+const void *bpp1_ref_line (bpp1 *this_,
+                           /*u17*/ uint32_t y);
 /*u1*/ uint8_t bpp1_get (bpp1 *this_,
                          /*u15*/ uint16_t x, /*u17*/ uint32_t y);
 void bpp1_set (bpp1 *this_,
@@ -34,5 +36,12 @@ void bpp1_write (bpp1 *this_,
                  /*u15*/ uint16_t x, /*u17*/ uint32_t y,
                  /*u15*/ uint16_t width, /*u17*/ uint32_t height,
                  const void *src_);
+
+// utility
+/*u1*/ uint8_t bpp1le_get (const void *bits_, unsigned n);
+unsigned bpp1le_find (const void *bits_, unsigned n_max,
+                      /*u1*/ uint8_t b);
+unsigned bpp1le_rfind (const void *bits_, unsigned n_max,
+                      /*u1*/ uint8_t b);
 
 #endif // BPP1_H_INCLUDED__

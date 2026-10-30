@@ -12,6 +12,8 @@ typedef struct {
 void bpp21_resize (bpp21 *this_,
                    /*u15*/ uint16_t width, /*u17*/ uint32_t height,
                    /*u21*/ uint32_t pad_val);
+const void *bpp21_ref_line (bpp21 *this_,
+                            /*u17*/ uint32_t y);
 /*u21*/ uint32_t bpp21_get (bpp21 *this_,
                             /*u15*/ uint16_t x, /*u17*/ uint32_t y);
 void bpp21_set (bpp21 *this_,

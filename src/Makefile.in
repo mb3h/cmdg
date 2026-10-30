@@ -105,11 +105,11 @@ am__dirstamp = $(am__leading_dot)dirstamp
 am_cmdg_OBJECTS = cmdg-cmdg.$(OBJEXT) cmdg-conf.$(OBJEXT) \
 	cmdg-gdk2_keyin.$(OBJEXT) cmdg-pseudo_vt100.$(OBJEXT) \
 	cmdg-gtk2_windowing.$(OBJEXT) cmdg-on_ptout.$(OBJEXT) \
-	cmdg-vt100_parser.$(OBJEXT) cmdg-gtk2_font.$(OBJEXT) \
-	cmdg-image_backlog.$(OBJEXT) cmdg-bpp1.$(OBJEXT) \
-	cmdg-bpp8.$(OBJEXT) cmdg-bpp16.$(OBJEXT) cmdg-bpp32.$(OBJEXT) \
-	cmdg-unicode.$(OBJEXT) cmdg-memory_usage.$(OBJEXT) \
-	helper/cmdg-pow2_ge.$(OBJEXT)
+	cmdg-text_backlog.$(OBJEXT) cmdg-vt100_parser.$(OBJEXT) \
+	cmdg-gtk2_font.$(OBJEXT) cmdg-image_backlog.$(OBJEXT) \
+	cmdg-bpp1.$(OBJEXT) cmdg-bpp8.$(OBJEXT) cmdg-bpp16.$(OBJEXT) \
+	cmdg-bpp32.$(OBJEXT) cmdg-unicode.$(OBJEXT) \
+	cmdg-memory_usage.$(OBJEXT) helper/cmdg-pow2_ge.$(OBJEXT)
 cmdg_OBJECTS = $(am_cmdg_OBJECTS)
 cmdg_DEPENDENCIES =
 cmdg_LINK = $(CCLD) $(cmdg_CFLAGS) $(CFLAGS) $(AM_LDFLAGS) $(LDFLAGS) \
@@ -137,7 +137,8 @@ am__depfiles_remade = ./$(DEPDIR)/cmdg-bpp1.Po \
 	./$(DEPDIR)/cmdg-gtk2_windowing.Po \
 	./$(DEPDIR)/cmdg-image_backlog.Po \
 	./$(DEPDIR)/cmdg-memory_usage.Po ./$(DEPDIR)/cmdg-on_ptout.Po \
-	./$(DEPDIR)/cmdg-pseudo_vt100.Po ./$(DEPDIR)/cmdg-unicode.Po \
+	./$(DEPDIR)/cmdg-pseudo_vt100.Po \
+	./$(DEPDIR)/cmdg-text_backlog.Po ./$(DEPDIR)/cmdg-unicode.Po \
 	./$(DEPDIR)/cmdg-vt100_parser.Po \
 	helper/$(DEPDIR)/cmdg-pow2_ge.Po
 am__mv = mv -f
@@ -301,8 +302,8 @@ cmdg_SOURCES = cmdg.c appconst.h \
                conf.h \
                gdk2_keyin.c pseudo_vt100.c gtk2_windowing.c \
                gdk2_keyin.h pseudo_vt100.h gtk2_windowing.h \
-               on_ptout.c vt100_parser.c \
-               on_ptout.h vt100_parser.h \
+               on_ptout.c text_backlog.c vt100_parser.c \
+               on_ptout.h text_backlog.h vt100_parser.h \
                gtk2_font.c image_backlog.c \
                gtk2_font.h image_backlog.h \
                bpp1.c bpp8.c bpp16.c bpp32.c \
@@ -418,6 +419,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-memory_usage.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-on_ptout.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-pseudo_vt100.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-text_backlog.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-unicode.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-vt100_parser.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@helper/$(DEPDIR)/cmdg-pow2_ge.Po@am__quote@ # am--include-marker
@@ -527,6 +529,20 @@ cmdg-on_ptout.obj: on_ptout.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='on_ptout.c' object='cmdg-on_ptout.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -c -o cmdg-on_ptout.obj `if test -f 'on_ptout.c'; then $(CYGPATH_W) 'on_ptout.c'; else $(CYGPATH_W) '$(srcdir)/on_ptout.c'; fi`
+
+cmdg-text_backlog.o: text_backlog.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -MT cmdg-text_backlog.o -MD -MP -MF $(DEPDIR)/cmdg-text_backlog.Tpo -c -o cmdg-text_backlog.o `test -f 'text_backlog.c' || echo '$(srcdir)/'`text_backlog.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/cmdg-text_backlog.Tpo $(DEPDIR)/cmdg-text_backlog.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='text_backlog.c' object='cmdg-text_backlog.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -c -o cmdg-text_backlog.o `test -f 'text_backlog.c' || echo '$(srcdir)/'`text_backlog.c
+
+cmdg-text_backlog.obj: text_backlog.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -MT cmdg-text_backlog.obj -MD -MP -MF $(DEPDIR)/cmdg-text_backlog.Tpo -c -o cmdg-text_backlog.obj `if test -f 'text_backlog.c'; then $(CYGPATH_W) 'text_backlog.c'; else $(CYGPATH_W) '$(srcdir)/text_backlog.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/cmdg-text_backlog.Tpo $(DEPDIR)/cmdg-text_backlog.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='text_backlog.c' object='cmdg-text_backlog.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -c -o cmdg-text_backlog.obj `if test -f 'text_backlog.c'; then $(CYGPATH_W) 'text_backlog.c'; else $(CYGPATH_W) '$(srcdir)/text_backlog.c'; fi`
 
 cmdg-vt100_parser.o: vt100_parser.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -MT cmdg-vt100_parser.o -MD -MP -MF $(DEPDIR)/cmdg-vt100_parser.Tpo -c -o cmdg-vt100_parser.o `test -f 'vt100_parser.c' || echo '$(srcdir)/'`vt100_parser.c
@@ -809,6 +825,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/cmdg-memory_usage.Po
 	-rm -f ./$(DEPDIR)/cmdg-on_ptout.Po
 	-rm -f ./$(DEPDIR)/cmdg-pseudo_vt100.Po
+	-rm -f ./$(DEPDIR)/cmdg-text_backlog.Po
 	-rm -f ./$(DEPDIR)/cmdg-unicode.Po
 	-rm -f ./$(DEPDIR)/cmdg-vt100_parser.Po
 	-rm -f helper/$(DEPDIR)/cmdg-pow2_ge.Po
@@ -870,6 +887,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/cmdg-memory_usage.Po
 	-rm -f ./$(DEPDIR)/cmdg-on_ptout.Po
 	-rm -f ./$(DEPDIR)/cmdg-pseudo_vt100.Po
+	-rm -f ./$(DEPDIR)/cmdg-text_backlog.Po
 	-rm -f ./$(DEPDIR)/cmdg-unicode.Po
 	-rm -f ./$(DEPDIR)/cmdg-vt100_parser.Po
 	-rm -f helper/$(DEPDIR)/cmdg-pow2_ge.Po

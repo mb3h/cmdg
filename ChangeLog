@@ -4,6 +4,20 @@
 	           build setting (configure.ac Makefile.am ...) fixing only.
 	        2) Date was written on GMT(+0000).
 
+2026-10-30  mb3h
+
+	infinite backlog (as much as memory limited)
+	expanding bit-width of image backlog Y (16 -> 24)
+	magic keycode to GDK header symbol
+	refactoring
+	* on_ptout.c gtk2_windowing.c gdk2_keyin.c
+	* on_ptout.h
+	* image_backlog.c
+	* image_backlog.h
+	* bpp1.c bpp8.c bpp16.c bpp32.c
+	* bpp1.h bpp8.h bpp16.h bpp32.h: (Modified)
+	* text_backlog.c text_backlog.h: (New added)
+
 2026-10-14  mb3h
 
 	status bar: show memory usage

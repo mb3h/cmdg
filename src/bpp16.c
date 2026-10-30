@@ -52,14 +52,30 @@ typedef struct {
 } bpp16_s;
 
 ///////////////////////////////////////////////////////////////
+// local
+
+static u16 *_getptr (bpp16_s *m_, u17 y)
+{
+unsigned index
+	= y * m_->x_size;
+caller_bug(index * usizeof(u16) < m_->byte_size)
+	if (! (index * usizeof(u16) < m_->byte_size))
+		return NULL; // safety
+u16 *retval
+	= &m_->values[index];
+	return retval;
+}
+
+///////////////////////////////////////////////////////////////
 // readability sugar
 
-#define _resize bpp16_resize
-#define _get    bpp16_get
-#define _set    bpp16_set
-#define _copy   bpp16_copy
-#define _read   bpp16_read
-#define _write  bpp16_write
+#define _resize   bpp16_resize
+#define _ref_line bpp16_ref_line
+#define _get      bpp16_get
+#define _set      bpp16_set
+#define _copy     bpp16_copy
+#define _read     bpp16_read
+#define _write    bpp16_write
 
 ///////////////////////////////////////////////////////////////
 // public
@@ -114,17 +130,25 @@ u15 x;
 	m_->x_size = width, m_->y_size = height;
 }
 
+const void *_ref_line (bpp16 *this_, u17 y)
+{
+bpp16_s *m_ = (bpp16_s *)this_;
+
+u16 *line
+	= _getptr (m_, y);
+	return line;
+}
+
 u16 _get (bpp16 *this_, u15 x, u17 y)
 {
 bpp16_s *m_ = (bpp16_s *)this_;
 
-unsigned index
-	= y * m_->x_size + x;
-caller_bug(index * usizeof(u16) < m_->byte_size)
-	if (! (index * usizeof(u16) < m_->byte_size))
+u16 *line
+	= _getptr (m_, y);
+	if (NULL == line)
 		return 0x0000; // safety
 u16 retval
-	= m_->values[index];
+	= line[x];
 	return retval;
 }
 

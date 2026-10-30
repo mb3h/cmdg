@@ -37,7 +37,7 @@ src/cmdg
 
 CONSOLE MANAGEMENT
 - [x] status bar: show memory usage
-- [ ] inifinte backlog (as much as memory limited)
+- [x] infinite backlog (as much as memory limited)
 - [ ] save/load backlog
 - [ ] swap out backlog (between storage and memory)
 
@@ -63,4 +63,4 @@ Thanks a lot achievement of Graphviz dot tools, Vim, and more.
 
 ## Notes
 
-README Updated on:2026-10-11
+README Updated on:2026-10-30
