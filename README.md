@@ -68,3 +68,24 @@ Thanks a lot achievement of Graphviz dot tools, Vim, and more.
 ## Notes
 
 README Updated on:2026-12-12
+
+
+## Personal Announce
+
+I'm looking for a software job.
+You can make sure the below in source codes at this project.
+
+- How do I figure out readablity, maintainability and givings.
+- How do I care balancing and trading off among them.
+- How do I detect bug more early.
+
+Recent source coding is supposed to show newest skill sets.
+If you feel like my skill sets fits something valuable for your requirement, I appreciate it if you contact me on E-mail address in this resume.
+
+[resume.pdf](https://raw.githubusercontent.com/mb3h/cmdg/master/pdf/resume.pdf)
+
+Now I'm working under pretty not good contract (outside of software), so I have a lot of constraints about time and funds.
+I want to change them better and improve software development world by my idea.
+
+My (subjective) strong points are realizing, creating new idea, applying and debugging.
+Although "Full-Remote" in resume might be hard now, I hope good correspondence.
