@@ -20,7 +20,8 @@ typedef struct {
 		void (*on_gui_resized) (/*u12*/ uint16_t da_width,
 		                        /*u12*/ uint16_t da_height),
 		/*u12*/ uint16_t ws_x, /*u12*/ uint16_t ws_y,
-		/*u6*/ uint8_t statusbar_height
+		/*u6*/ uint8_t statusbar_height,
+		const char *save_path_prefix
 	);
 	GtkDrawingArea *(*show_gui) (/*u12*/ uint16_t da_width,
 	                             /*u12*/ uint16_t da_height,

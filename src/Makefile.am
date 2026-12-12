@@ -16,9 +16,9 @@ cmdg_SOURCES = cmdg.c appconst.h \
                gdk2_keyin.h pseudo_vt100.h gtk2_windowing.h \
                on_ptout.c text_backlog.c vt100_parser.c \
                on_ptout.h text_backlog.h vt100_parser.h \
-               gtk2_font.c image_backlog.c \
-               gtk2_font.h image_backlog.h \
+               gtk2_font.c image_backlog.c ext2.c \
+               gtk2_font.h image_backlog.h ext2.h \
                bpp1.c bpp8.c bpp16.c bpp32.c \
                bpp1.h bpp8.h bpp16.h bpp32.h \
-               unicode.c memory_usage.c helper/pow2_ge.c \
-               unicode.h memory_usage.h helper/pow2_ge.h
+               unicode.c workdir.c memory_usage.c helper/pow2_ge.c \
+               unicode.h workdir.h memory_usage.h helper/pow2_ge.h

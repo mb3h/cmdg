@@ -5,7 +5,10 @@
  * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
  * (This code is a part of the "cmdg" project.)
  */
-//#include <features.h>
+#define _POSIX_C_SOURCE 200809L /* POSIX.1-2008 strdup vdprintf
+#define _POSIX_C_SOURCE 200112L  * POSIX.1-2001 strtoul readlink
+#define _POSIX_C_SOURCE 199309L  * POSIX.1b-1993 nanosleep */
+#include <features.h>
 //#include <endian.h>
 #include <stdint.h>
 
@@ -16,16 +19,21 @@
 #include "gtk2_windowing.h"
 #include "on_ptout.h"
 #include "gtk2_font.h"
+#include "text_backlog.h"
+#include "image_backlog.h"
+#include "workdir.h"
 #include "memory_usage.h"
 
 #include <stdbool.h>
 #include <stdlib.h> // exit
 #include <string.h>
 #include <errno.h>
+#include <fcntl.h> // open
+//#include <unistd.h> // lseek write
 typedef uint32_t u32, u24;
 typedef  uint8_t u8, u1, u6;
 typedef uint16_t u16, u9, u10, u12;
-typedef uint64_t u64;
+typedef uint64_t u64, u40;
 typedef  int32_t s32;
 
 #define min(a,b) ((a) < (b) ? (a) : (b))
@@ -154,6 +162,8 @@ static bool _trans_timer_feed (trans_timer_s *m_)
 
 typedef struct {
 	trans_timer_s idle2showmem;
+	char *save_text_path;
+	char *save_image_path;
 	bool (*on_key_gdk2) (u16 keycode, u1 is_keydown);
 	GtkWindow *app;
 	GtkVBox *vbox;
@@ -665,7 +675,7 @@ bool keydown_and_vt100_convertable_and_write_succeeded
 ///////////////////////////////////////////////////////////////
 // GTK event (UI frontend)
 
-static void _on_quit_memnu (gpointer data, guint action,
+static void _on_quit_menu (gpointer data, guint action,
                             GtkWidget *menu_item)
 {
 unexpected(menu_item)
@@ -690,6 +700,91 @@ u1 still_worked
 	                            NULL, FALSE);
 }
 
+static const u8 FOURCC_AND_VERSION[8] = {
+	'c', 'm', 'd', 'g',
+	0x00, 0x01, 0x00, 0x00 // [0.1.0]-0 '26-11-XX to
+};
+
+static void _on_file_save (gpointer data, guint action,
+                           GtkWidget *menu_item)
+{
+unexpected(menu_item)
+
+gtk2_windowing_s *m_ = &s_singlton;
+int fd = -1; u1 error_message_requested = TRUE;
+
+	do {
+u40 total = 0;
+int flags
+		= O_WRONLY/*|O_EXCL*/|O_CREAT|O_TRUNC;
+		fd = open (m_->save_text_path, flags, 0644);
+		if (-1 == fd)
+			break;
+		// (8) forcc+version
+ssize_t written
+		= write (fd, FOURCC_AND_VERSION,
+		         usizeof(FOURCC_AND_VERSION));
+		if (! (usizeof(FOURCC_AND_VERSION) == written))
+			break;
+		total += written;
+
+u8 zero[8] = {0};
+		// (N,align=8) text_backlog
+u40 bytes;
+		if (!text_backlog->save (fd, &bytes))
+			break;
+		if (0 < PADDING(8, bytes)) {
+			written = write (fd, zero, PADDING(8, bytes));
+			if (! (PADDING(8, bytes) == written))
+				break;
+		}
+		total += ALIGN(8, bytes);
+
+		// (N,align=8) frontend
+unsigned cb
+		= on_ptout->save_frontend (NULL);
+void *frontend_archive
+		= malloc (cb);
+		on_ptout->save_frontend (frontend_archive);
+		written = write (fd, frontend_archive, cb);
+		free (frontend_archive);
+		if (! (cb == written))
+			break;
+		if (0 < PADDING(8, cb)) {
+			written = write (fd, zero, PADDING(8, cb));
+			if (! (PADDING(8, cb) == written))
+				break;
+		}
+		total += ALIGN(8, cb);
+
+		error_message_requested = FALSE;
+	} while (0);
+	if (error_message_requested)
+printf ("%s: !open()/write() @err=%d" "\n",
+        m_->save_text_path, errno); // TODO: (*3)
+	if (! (-1 == fd))
+		close (fd);
+	fd = -1, error_message_requested = TRUE;
+
+	// image_backlog
+	do {
+u40 total = 0;
+int flags
+		= O_WRONLY/*|O_EXCL*/|O_CREAT|O_TRUNC;
+		fd = open (m_->save_image_path, flags, 0644);
+		if (-1 == fd)
+			break;
+		image_backlog->save (fd);
+		error_message_requested = FALSE;
+	} while (0);
+	if (error_message_requested)
+printf ("%s: !open()/write() @err=%d" "\n",
+        m_->save_image_path, errno); // TODO: (*3)
+	if (! (-1 == fd))
+		close (fd);
+	fd = -1, error_message_requested = TRUE;
+}
+
 ///////////////////////////////////////////////////////////////
 // interface
 
@@ -702,11 +797,41 @@ static bool _create_gui_gtk2 (
 , void (*on_gui_resized) (u12 da_width, u12 da_height)
 , u12 ws_x, u12 ws_y
 , u6 statusbar_height
+, const char *save_path_prefix
 )
 {
 gtk2_windowing_s *m_ = &s_singlton;
 
+	// backlog porting path
+caller_bug(save_path_prefix)
+u1 has_waste_prefix
+	= ('.' == save_path_prefix[0] &&
+	   '/' == save_path_prefix[1]) ? TRUE : FALSE;
+	if (has_waste_prefix)
+		save_path_prefix += 2;
+u1 is_full_path
+	= ('/' == save_path_prefix[0]) ? TRUE : FALSE;
+char *prefix
+	= (is_full_path) ? strdup (save_path_prefix)
+	                 : workdir->plus_dup (save_path_prefix);
+unsigned prefix_len
+	= ustrlen (prefix);
+	if (NULL == m_->save_text_path) {
+		m_->save_text_path = (char *)malloc (prefix_len +5 +1);
+		strcpy (m_->save_text_path, prefix);
+		strcat (m_->save_text_path, ".cmdg");
+	}
+	if (NULL == m_->save_image_path) {
+		m_->save_image_path = (char *)malloc (prefix_len +5 +1);
+		strcpy (m_->save_image_path, prefix);
+		strcat (m_->save_image_path, ".ext2");
+	}
+	free (prefix);
+
+	// GDK+ keyboard parsing
 	m_->on_key_gdk2 = on_key_gdk2;
+
+	// GTK+ windowing
 GtkWidget *app;
 	if (NULL == (app = gtk_window_new (GTK_WINDOW_TOPLEVEL)))
 		return false;
@@ -733,7 +858,9 @@ GtkItemFactoryEntry menu_items[] = { {
 	   .extra_data */
 	"/_File", NULL, NULL, 0, "<Branch>",
 }, {
-	"/File/Quit", "<CTRL>Q", _on_quit_memnu, 0, "<StockItem>",
+	"/File/Save", NULL, _on_file_save,
+}, {
+	"/File/Quit", "<CTRL>Q", _on_quit_menu, 0, "<StockItem>",
 	GTK_STOCK_QUIT
 }, {
 	"/_Edit", NULL, NULL, 0, "<Branch>",
@@ -811,7 +938,7 @@ gtk2_windowing_s *m_ = &s_singlton;
 
 caller_bug(statusbar_font_name)
 	gtk_widget_set_size_request (GTK_WIDGET(m_->da),
-	                             da_width, da_height); // PENDING: (*3)
+	                             da_width, da_height); // PENDING: (*4)
 	gtk_widget_show_all (GTK_WIDGET(m_->app));
 u24 menubar_bgcl24
 	 = _gtk_menu_get_bgcl24 (GTK_WIDGET(m_->menubar));
@@ -886,7 +1013,11 @@ const READABILITY_SUGAR_GTK2_WINDOWING *gtk2_windowing = &_gtk2_windowing;
    with fitting the bottom.
    I don't know why it gets able to work.
 
-   PENDING: (*3)
+	TODO: (*3)
+	It should prepare error log subsystem and collaborate with
+	status bar.
+
+   PENDING: (*4)
    gtk_widget_set_size_request() calling to GtkWindow at this
    timing must be given the hight of GtkMenuBar.
   (That's why we can't get GtkMenuBar's running height before

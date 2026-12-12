@@ -12,14 +12,16 @@
 #include "image_backlog.h"
 #include "helper/pow2_ge.h"
 #include "memory_usage.h"
+#include "ext2.h"
 
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h> // exit
 #include <memory.h>
+#include <sys/time.h> // gettimeofday timeval
 typedef uint32_t u32, u24;
 typedef  uint8_t u8, u1, u5, u6;
-typedef uint16_t u16;
+typedef uint16_t u16, u10;
 
 #define min(a, b) ((a) < (b) ? (a) : (b))
 #define usizeof(x) (unsigned)sizeof(x) // part of 64bit supports.
@@ -106,6 +108,13 @@ u8 *p
 ///////////////////////////////////////////////////////////////
 // utility
 
+static u32 _current_utime_get ()
+{
+struct timeval tv = {0};
+	gettimeofday (&tv, NULL);
+	return (u32)tv.tv_sec;
+}
+
 // lines order
 //#define PF_TOPBOTTOM 0 // top -> bottom
 #define PF_BOTTOMTOP 1 // bottom -> top (*)cc='BM' format (.bmp)
@@ -182,8 +191,9 @@ u16 i;
 // singlton memory
 
 typedef struct {
+	u32 i_ctime;
 	u24 y_grid;
-	u16 x_grid;
+	u10 x_grid;
 	u8 *image;
 } entry_s;
 
@@ -192,7 +202,7 @@ typedef struct {
 	unsigned list_max, list_len;
 	u8 grid_width, grid_height;
 	// streaming work
-	u16 x_grid;
+	u10 x_grid;
 	u24 y_grid;
 	u32 image_len;
 	unsigned total_received;
@@ -250,7 +260,7 @@ unsigned needed_max = pow2_ge(now_len +len);
 }
 
 static entry_s *_list_seek (gtk2_image_s *m_,
-                            u16 x_grid, u24 y_grid,
+                            u10 x_grid, u24 y_grid,
                             u16 *img_width_, u16 *img_height_)
 {
 flow_bug(0 < m_->grid_width && 0 < m_->grid_height)
@@ -276,7 +286,7 @@ u24 bottom_grid
 		if (! (p->x_grid <= x_grid))
 			continue;
 		img_width = load_le16 (p->image +0x12);
-u16 right_grid
+u10 right_grid
 		= p->x_grid +ALIGN(m_->grid_width, img_width)
 		                 / m_->grid_width; // round up
 		if (! (x_grid < right_grid))
@@ -294,6 +304,50 @@ u16 right_grid
 	return &m_->list[i];
 }
 
+static u1 _enum (const void **s, unsigned *n,
+                 const char **path, u32 *i_ctime, void *priv)
+{
+gtk2_image_s *m_ = &s_singlton;
+
+	if (0 == m_->list_len) {
+		*path = NULL; // nothing item
+		return EXT2_ENUM_STOP;
+	}
+	// (prologue)
+caller_bug(priv)
+unsigned i
+	= *(unsigned *)priv;
+caller_bug(i < m_->list_len)
+
+	// enumerate
+const entry_s *p
+	= &m_->list[i];
+	if (s)
+		*s = p->image;
+u32 end_of_body; u16 width, height; u8 bpp;
+	end_of_body = load_le32 (p->image +0x02);
+	width       = load_le16 (p->image +0x12);
+	height      = load_le16 (p->image +0x16);
+	bpp         =          *(p->image +0x1c);
+flow_bug(end_of_body == 0x36 +ALIGN(32, width * bpp)/8 * height)
+	if (n)
+		*n = end_of_body;
+static char s_path[17+1 +14]; // 17='dddddddd+dddd.bmp' 14=margin
+	sprintf (s_path, "%08d-%04d.bmp", p->y_grid, p->x_grid);
+	if (path)
+		*path = s_path;
+	if (i_ctime)
+		*i_ctime = p->i_ctime;
+
+	// (epilogue)
+	if (++i < m_->list_len) {
+		*(unsigned *)priv = i;
+		return EXT2_ENUM_CONTINUE;
+	}
+	*(unsigned *)priv = 0;
+	return EXT2_ENUM_STOP;
+}
+
 ///////////////////////////////////////////////////////////////
 // public
 
@@ -305,7 +359,7 @@ gtk2_image_s *m_ = &s_singlton;
 	m_->grid_height = height;
 }
 
-static void _setpos (u16 x_grid, u24 y_grid)
+static void _setpos (u10 x_grid, u24 y_grid)
 {
 gtk2_image_s *m_ = &s_singlton;
 
@@ -368,6 +422,7 @@ u32 opl = ALIGN(32, width * bpp) / 8; // octet per line
 		// create new entry
 entry_s *appending
 		= _list_append (m_, 1);
+		appending->i_ctime = _current_utime_get ();
 		appending->x_grid = m_->x_grid;
 		appending->y_grid = m_->y_grid;
 		appending->image = (u8 *)malloc (end_of_body);
@@ -401,8 +456,8 @@ entry_s *appending
 	return (unsigned)(p -buf);
 }
 
-static bool _tellpos (u16 *x_grid_, u24 *y_grid_,
-                      u16 *width_grid, u16 *height_grid)
+static bool _tellpos (u10 *x_grid_, u24 *y_grid_,
+                      u10 *width_grid, u16 *height_grid)
 {
 gtk2_image_s *m_ = &s_singlton;
 
@@ -416,7 +471,7 @@ u16 img_width, img_height;
 	img_width = load_le16 (p->image +0x12);
 	img_height = load_le16 (p->image +0x16);
 
-u16 x_grid
+u10 x_grid
 //	= p->x / m_->grid_width; // round down NOTE: (*1)
 	= p->x_grid;
 	if (x_grid_)
@@ -424,10 +479,11 @@ u16 x_grid
 	if (y_grid_)
 		*y_grid_ = p->y_grid;
 
+//flow_bug(p->x_grid * m_->grid_width < 0x10000)
 u16 x
 //	= p->x; NOTE: (*1)
 	= p->x_grid * m_->grid_width;
-u16 right_grid
+u10 right_grid
 	= ALIGN(m_->grid_width, x + img_width)
 	      / m_->grid_width; // round up
 u24 bottom_grid
@@ -442,7 +498,7 @@ flow_bug(bottom_grid < p->y_grid +0x10000)
 	return true;
 }
 
-static bool _clip_from (u16 x_grid, u24 y_grid,
+static bool _clip_from (u10 x_grid, u24 y_grid,
                         u24 xy_not_enough_cl24,
                         void *bpp24_image)
 {
@@ -462,6 +518,7 @@ u1 present_or_absent_only
 	if (present_or_absent_only)
 		return true;
 
+//flow_bug((x_grid -p->x_grid) * m_->grid_width < 0x10000)
 u16 clip_x; u24 clip_y;
 	clip_x = (x_grid -p->x_grid) * m_->grid_width;
 	clip_y = (y_grid -p->y_grid) * m_->grid_height;
@@ -477,6 +534,14 @@ u16 img_align, clip_align;
 	return true;
 }
 
+static void _save (int fd)
+{
+u32 s_wtime
+	= _current_utime_get ();
+unsigned i = 0;
+	ext2->authoring (fd, s_wtime, _enum, &i);
+}
+
 ///////////////////////////////////////////////////////////////
 // readability sugar
 
@@ -486,6 +551,7 @@ static const READABILITY_SUGAR_IMAGE_BACKLOG _image_backlog = {
 	.write = _write,
 	.tellpos = _tellpos,
 	.clip_from = _clip_from,
+	.save = _save,
 };
 const READABILITY_SUGAR_IMAGE_BACKLOG *image_backlog = &_image_backlog;
 

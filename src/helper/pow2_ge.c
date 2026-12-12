@@ -1,15 +1,18 @@
 /* SPDX-License-Identifier: AGPL-3.0 */
 /*
- *  cmdg/src/helper/pow2_ge.c
+ *  cmdg/src/pow2_ge.c
  *
  * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
  * (This code is a part of the "cmdg" project.)
  */
+#include <stdint.h> // uint64_t
+
 #include "helper/pow2_ge.h"
 
 #include <stdio.h> // printf
 #include <stdlib.h> // exit
 
+typedef uint64_t u64;
 ///////////////////////////////////////////////////////////////
 // VT100
 
@@ -34,7 +37,7 @@ printf (VTRR "ASSERT" VTO ": " #expr " [%s]" "\n", __func__); \
 
 #define caller_bug assert
 
-///////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////
 
 unsigned pow2_ge (unsigned n)
 {
@@ -42,6 +45,17 @@ caller_bug(n <= (1U << 31)) // safety on unsigned == uint32_t
 	if (0 == n) return 0;
 
 unsigned r = 1;
+	while (r < n)
+		r <<= 1;
+	return r;
+}
+
+u64 pow2_ge64 (u64 n)
+{
+caller_bug(n <= (1UL << 63)) // safety on uint64_t
+	if (0 == n) return 0;
+
+u64 r = 1;
 	while (r < n)
 		r <<= 1;
 	return r;

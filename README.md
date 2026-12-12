@@ -2,11 +2,13 @@
 
 ## Overview
 
-![](https://raw.githubusercontent.com/mb3h/cmdg/master/snapshot-1.png)
+![](https://raw.githubusercontent.com/mb3h/cmdg/master/snapshot-4.png)
+
+![](https://raw.githubusercontent.com/mb3h/cmdg/master/snapshot-3.png)
 
 ![](https://raw.githubusercontent.com/mb3h/cmdg/master/snapshot-2.png)
 
-![](https://raw.githubusercontent.com/mb3h/cmdg/master/snapshot-3.png)
+![](https://raw.githubusercontent.com/mb3h/cmdg/master/snapshot-1.png)
 
 This is VT100 emurator, where it expands escape sequence for drawing not only text but also image.
 (Implements based on private code written old for Windows)
@@ -37,14 +39,16 @@ src/cmdg
 
 CONSOLE MANAGEMENT
 - [x] status bar: show memory usage
-- [x] infinite backlog (as much as memory limited)
-- [ ] save/load backlog
+- [x] infinite backlog (as much as memory limited) (available from KEYBOARD)
+- [x] save backlog (path specified by cmdg.conf "save_path_prefix")
+- [ ] save backlog (path specified by GUI: file choosing dialog)
+- [ ] load backlog
 - [ ] swap out backlog (between storage and memory)
 
 DRAWING FLEXIBILITY
 - [ ] allow getting current font size (share memory or socket, supply sample code not under AGPL3.0 constraint)
 - [ ] expand fixed image format (PNG etc.)
-- [ ] add variable image format (custom: 88ALU, V9938 etc.)
+- [ ] add variable image format (custom: 8801ALU, V9938 etc.)
 - [ ] allow modifying escape sequence for entering image-out
 
 FAIL-SAFE
@@ -63,4 +67,4 @@ Thanks a lot achievement of Graphviz dot tools, Vim, and more.
 
 ## Notes
 
-README Updated on:2026-10-30
+README Updated on:2026-12-12

@@ -6,12 +6,28 @@
 
 2026-12-12  mb3h
 
+	save backlog (path specified by cmdg.conf "save_path_prefix")
+	pixel-font bugfix
+	RAM supporting update (4GB -> 1024GB)
+	shrinking bit-width of image backlog X (16 -> 10)
+	performance tuning
+	refactoring
+	* cmdg.c gtk2_font.c
+	* conf.c gtk2_windowing.c on_ptout.c
+	* conf.h gtk2_windowing.h on_ptout.h
+	* text_backlog.c image_backlog.c pow2_ge.c
+	* text_backlog.h image_backlog.h pow2_ge.h: (Modified)
+	* ext2.c workdir.c
+	* ext2.h workdir.h: (New added)
+
+2026-12-12  mb3h
+
 	Also adding license description at the top of each source files.
 	* (most of files): (Modified)
 
 2026-10-30  mb3h
 
-	infinite backlog (as much as memory limited)
+	infinite backlog (as much as memory limited) (available from KEYBOARD)
 	expanding bit-width of image backlog Y (16 -> 24)
 	magic keycode to GDK header symbol
 	refactoring
@@ -45,6 +61,7 @@
 	2) Rename filename
 	3) Temporary separate abount SSH (pending/)
 	4) Separate for removing soon (obsolete/)
+	And change license type.
 
 2023-04-19  mb3h
 

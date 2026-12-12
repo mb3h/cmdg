@@ -5,8 +5,33 @@
  * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
  * (This code is a part of the "cmdg" project.)
  */
-//#include <features.h>
-//#include <endian.h>
+/*                                              text_backlog
+                                           0 +----------------+
+                                             |                |
+                                             |                |
+                                             |                |
+                                             |                |
+                                             |                |
+                                             |                |
+                                             |                |
+       frontend                              |                |
+     (ring buffer)                           |                |
+   .................. 0                      |                |
+   |    (blank)     |                        |                |
+   +----------------+  ......  backlog_y_end +----------------+
+   | hided_frontend |
+   |(for GUI expand)|
+   +----------------+ y_of_pt_top
+   |                |
+   |  GUI drawing   |
+   |(VT100 handling)|
+   |                |
+   +----------------+ (+ws_row)
+   |    (blank)     |
+   .................. Y_RINGLAW */
+
+#include <features.h>
+#include <endian.h>
 #include <stdint.h>
 
 #include "vt100_parser.h"
@@ -91,6 +116,32 @@ printf (VTRR "ASSERT" VTO ": " #expr " [%s]" "\n", __func__); \
 ///////////////////////////////////////////////////////////////
 // endian portability
 
+static void store_le32 (void *dst, u32 val)
+{
+#if __BYTE_ORDER == __LITTLE_ENDIAN
+#else
+	val =       0xff  & val >> 24
+	    |     0xff00  & val >> 8
+	    |   0xff0000  & val << 8
+	    | 0xff000000U & val << 24;
+#endif
+	*(u32 *)dst = val;
+}
+
+static u32 load_le32 (const void *src)
+{
+u32 val
+	= *(const u32 *)src;
+#if __BYTE_ORDER == __LITTLE_ENDIAN
+#else
+	val =       0xff  & val >> 24
+	    |     0xff00  & val >> 8
+	    |   0xff0000  & val << 8
+	    | 0xff000000U & val << 24;
+#endif
+	return val;
+}
+
 static void store_le16 (void *dst, u16 val)
 {
 #if __BYTE_ORDER == __LITTLE_ENDIAN
@@ -152,11 +203,9 @@ typedef struct {
 	u9  ws_row;
 	u10 ws_col;
 #define PT_Y_MAX ((1U << 9) -1)
-	u9  cursor_y; // 1920 (display) / 16(font) = 7bits (+margin x4 = 2bits)
-	u10 cursor_x; // 1920 (display) / 8 (font) = 8bits (+margin x4 = 2bits)
+	u9  cursor_y; // 1920 (display) / 16(font) = 7bits (+2bits = x4 margin)
+	u10 cursor_x; // 1920 (display) / 8 (font) = 8bits (+2bits = x4 margin)
 	u16 bottom_margin;
-	u9  backup_stdscrn_cursor_y;
-	u10 backup_stdscrn_cursor_x;
 	u32 stdscrn_max;
 	void *stdscrn;
 	struct {
@@ -169,9 +218,9 @@ typedef struct {
 		bpp21 bgcl3to24;
 	} frontend;
 	u24 backlog_y_end;
+	u9 hided_frontend;
+	u9 y_of_pt_top;
 	u24 backlog_y_of_ws_top;
-	u24 backlog_y_of_pt_top;
-	u9 frontend_y_of_pt_top;
 	void *bpp24_clip;
 	unsigned bpp24_clip_max;
 #ifdef __i386__
@@ -182,25 +231,33 @@ typedef struct {
 } on_ptout_s;
 static on_ptout_s s_singlton = {0};
 
-//#define BACKLOG_Y_MAX ((1U << 16) -1)
-#define FRONTEND_Y_SIZE ((1U << 9) -1) // might round up
-#define FRONTEND_Y_RINGLAW (FRONTEND_Y_SIZE +1)
-static u9 _frontend_y_from (u9 pt_y)
+#define FRONTEND_Y_MAX ((1U << 9) -1) // might round up
+#define Y_RINGLAW (FRONTEND_Y_MAX +1)
+//static u9 _frontend_y_from (u9 pt_y)
+//{
+//on_ptout_s *m_ = &s_singlton;
+//
+//
+//flow_bug(m_->y_of_pt_top < Y_RINGLAW)
+//
+//u9 frontend_y
+//	= RING_ADD(Y_RINGLAW,
+//	           m_->y_of_pt_top, pt_y);
+//	return frontend_y;
+//}
+static u9 _frontend_y_add_sub (u9 y, u9 add, u9 sub)
 {
-on_ptout_s *m_ = &s_singlton;
-
-flow_bug(m_->frontend_y_of_pt_top < FRONTEND_Y_RINGLAW)
-
-u9 frontend_y
-	= RING_ADD(FRONTEND_Y_RINGLAW,
-	           m_->frontend_y_of_pt_top, pt_y);
-	return frontend_y;
+	if (0 < add)
+		y = (y            +add) % Y_RINGLAW;
+	if (0 < sub)
+		y = (y +Y_RINGLAW -sub) % Y_RINGLAW;
+	return y;
 }
 static u24 _backlog_y_from_pt_y (u9 pt_y)
 {
 on_ptout_s *m_ = &s_singlton;
 
-	return m_->backlog_y_of_pt_top +pt_y;
+	return m_->backlog_y_end +m_->hided_frontend +pt_y;
 }
 
 static s10 _pt_y_from (u16 backlog_y)
@@ -208,14 +265,15 @@ static s10 _pt_y_from (u16 backlog_y)
 on_ptout_s *m_ = &s_singlton;
 
 u1 out_of_range
-	= (backlog_y < m_->backlog_y_of_pt_top
-	|| m_->backlog_y_of_pt_top +m_->ws_row -1 < backlog_y)
+	= (backlog_y < m_->backlog_y_end +m_->hided_frontend
+	|| m_->backlog_y_end +m_->hided_frontend
+	                          +m_->ws_row -1 < backlog_y)
 	? TRUE : FALSE;
 	if (out_of_range)
 		return -1;
 
 u9 pt_y
-	= backlog_y -m_->backlog_y_of_pt_top;
+	= backlog_y -(m_->backlog_y_end +m_->hided_frontend);
 	return pt_y;
 }
 
@@ -227,7 +285,7 @@ static u9 _set_frontend_size (u10 new_ws_col, u9 new_ws_row_unsafe)
 on_ptout_s *m_ = &s_singlton;
 
 u9 new_ws_row
-	= min(new_ws_row_unsafe, FRONTEND_Y_SIZE); // safety
+	= min(new_ws_row_unsafe, FRONTEND_Y_MAX); // safety
 
 u1 while_scrolling // NOTE: probably logic not fit supposed design.
 	= (m_->cursor_y < m_->ws_row) ? FALSE : TRUE;
@@ -240,12 +298,13 @@ u9 pt_y;
 	      && !while_scrolling) {
 u9 delta_y
 		= new_ws_row -m_->ws_row;
-		delta_y = min(delta_y,
-		              m_->backlog_y_of_pt_top -m_->backlog_y_end);
-		m_->frontend_y_of_pt_top = RING_SUB(FRONTEND_Y_RINGLAW,
-		                                    m_->frontend_y_of_pt_top,
-		                                    delta_y);
-		m_->backlog_y_of_pt_top -= delta_y;
+		delta_y = min(delta_y, m_->hided_frontend);
+//		m_->y_of_pt_top = RING_SUB(Y_RINGLAW,
+//		                           m_->y_of_pt_top,
+//		                           delta_y);
+		m_->y_of_pt_top = _frontend_y_add_sub (m_->y_of_pt_top,
+		                                       0, delta_y);
+		m_->hided_frontend -= delta_y;
 		m_->cursor_y += delta_y;
 	}
 	// shrinking height has to fit cursor-Y not on back-scrolling
@@ -255,10 +314,12 @@ u9 new_cursor_y
 		= min(m_->cursor_y, new_ws_row -1);
 u9 delta_y
 		= m_->cursor_y -new_cursor_y;
-		m_->frontend_y_of_pt_top = RING_ADD(FRONTEND_Y_RINGLAW,
-		                                    m_->frontend_y_of_pt_top,
-		                                    delta_y);
-		m_->backlog_y_of_pt_top += delta_y;
+//		m_->y_of_pt_top = RING_ADD(Y_RINGLAW,
+//		                           m_->y_of_pt_top,
+//		                           delta_y);
+		m_->y_of_pt_top = _frontend_y_add_sub (m_->y_of_pt_top,
+		                                       delta_y, 0);
+		m_->hided_frontend += delta_y;
 		m_->cursor_y -= delta_y;
 	}
 
@@ -266,25 +327,25 @@ u9 delta_y
 	m_->ws_row = new_ws_row;
 
 	bpp1_resize (&m_->frontend.showmask,
-	             new_ws_col, FRONTEND_Y_RINGLAW,
+	             new_ws_col, Y_RINGLAW,
 	             0);
 	bpp8_resize (&m_->frontend.sgr2,
-	             new_ws_col, FRONTEND_Y_RINGLAW,
+	             new_ws_col, Y_RINGLAW,
 	             0);
 	bpp21_resize (&m_->frontend.bgcl3to24,
-	              new_ws_col, FRONTEND_Y_RINGLAW,
+	              new_ws_col, Y_RINGLAW,
 	              0x000000);
 	bpp21_resize (&m_->frontend.fgcl3to24,
-	              new_ws_col, FRONTEND_Y_RINGLAW,
+	              new_ws_col, Y_RINGLAW,
 	              0x000000);
 	bpp8_resize (&m_->frontend.sgr1,
-	             new_ws_col, FRONTEND_Y_RINGLAW,
+	             new_ws_col, Y_RINGLAW,
 	             0);
 	bpp8_resize (&m_->frontend.b7to0,
-	             new_ws_col, FRONTEND_Y_RINGLAW,
+	             new_ws_col, Y_RINGLAW,
 	             0x00);
 	bpp16_resize (&m_->frontend.b20to8,
-	              new_ws_col, FRONTEND_Y_RINGLAW,
+	              new_ws_col, Y_RINGLAW,
 	              0x0000);
 
 	return new_ws_row;
@@ -418,7 +479,8 @@ u24 rgb24 = m_->sgr.bgcl3or24;
 		sgr1.sgr2_used = TRUE;
 
 u9 frontend_y
-	= _frontend_y_from (pt_y);
+//	= _frontend_y_from (pt_y);
+	= _frontend_y_add_sub (m_->y_of_pt_top, pt_y, 0);
 	bpp16_set (&m_->frontend.b20to8,
 	           m_->cursor_x, frontend_y, 1, 1,
 	           0x1fff & unicode >> 8);
@@ -453,101 +515,109 @@ on_ptout_s *m_ = &s_singlton;
 	height = min(    pt_y +height, m_->ws_row) -    pt_y;
 	height = min(src_pt_y +height, m_->ws_row) -src_pt_y;
 
-u9 frontend_y
-	= _frontend_y_from (pt_y);
-u9 src_frontend_y
-	= _frontend_y_from (src_pt_y);
+u9 dst_y
+//	= _frontend_y_from (pt_y);
+	= _frontend_y_add_sub (m_->y_of_pt_top, pt_y, 0);
+u9 src_y
+//	= _frontend_y_from (src_pt_y);
+	= _frontend_y_add_sub (m_->y_of_pt_top, src_pt_y, 0);
 u9 rounded_up_period1
-	= min(    frontend_y +height, FRONTEND_Y_RINGLAW)
-	-         frontend_y;
+	= min(dst_y +height, Y_RINGLAW)
+	-     dst_y;
 u9 rounded_up_period2
-	= min(src_frontend_y +height, FRONTEND_Y_RINGLAW)
-	-     src_frontend_y;
+	= min(src_y +height, Y_RINGLAW)
+	-     src_y;
 	if (rounded_up_period2 < rounded_up_period1)
 		swap(rounded_up_period1, rounded_up_period2, u9);
-u9 sep[3]
-	= { rounded_up_period1,
-	    rounded_up_period2 -rounded_up_period1,
+u9 heights[3]
+	= {                             rounded_up_period1,
+	            rounded_up_period2 -rounded_up_period1,
 	    height -rounded_up_period2 };
 unsigned i;
 	for (i = 0; i < 3; ++i) {
-		if (0 == sep[i])
+		if (0 == heights[i])
 			break;
 		bpp16_copy (&m_->frontend.b20to8,
-		            x, frontend_y, width, sep[i],
-		            src_x, src_frontend_y);
+		            x, dst_y, width, heights[i],
+		            src_x, src_y);
 		 bpp8_copy (&m_->frontend.b7to0,
-		            x, frontend_y, width, sep[i],
-		            src_x, src_frontend_y);
+		            x, dst_y, width, heights[i],
+		            src_x, src_y);
 		 bpp8_copy (&m_->frontend.sgr1,
-		            x, frontend_y, width, sep[i],
-		            src_x, src_frontend_y);
+		            x, dst_y, width, heights[i],
+		            src_x, src_y);
 		bpp21_copy (&m_->frontend.fgcl3to24,
-		            x, frontend_y, width, sep[i],
-		            src_x, src_frontend_y);
+		            x, dst_y, width, heights[i],
+		            src_x, src_y);
 		bpp21_copy (&m_->frontend.bgcl3to24,
-		            x, frontend_y, width, sep[i],
-		            src_x, src_frontend_y);
+		            x, dst_y, width, heights[i],
+		            src_x, src_y);
 		 bpp8_copy (&m_->frontend.sgr2,
-		            x, frontend_y, width, sep[i],
-		            src_x, src_frontend_y);
+		            x, dst_y, width, heights[i],
+		            src_x, src_y);
 		 bpp1_copy (&m_->frontend.showmask,
-		            x, frontend_y, width, sep[i],
-		            src_x, src_frontend_y);
-		src_frontend_y = RING_ADD(FRONTEND_Y_RINGLAW, sep[i],
-		                          src_frontend_y);
-		    frontend_y = RING_ADD(FRONTEND_Y_RINGLAW, sep[i],
-		                              frontend_y);
+		            x, dst_y, width, heights[i],
+		            src_x, src_y);
+		src_y //= RING_ADD(Y_RINGLAW, heights[i], src_y);
+		      = _frontend_y_add_sub (src_y, heights[i], 0);
+		dst_y //= RING_ADD(Y_RINGLAW, heights[i], dst_y);
+		      = _frontend_y_add_sub (dst_y, heights[i], 0);
 	}
 }
 static void _erase (u10 x, u9 pt_y, u10 width, u9 height)
 {
 on_ptout_s *m_ = &s_singlton;
 
-u9 frontend_y
-	= _frontend_y_from (pt_y);
+u9 dst_y
+//	= _frontend_y_from (pt_y);
+	= _frontend_y_add_sub (m_->y_of_pt_top, pt_y, 0);
 u9 rounded_up_period
-	= min(frontend_y +height, FRONTEND_Y_RINGLAW) - frontend_y;
-u9 sep[2]
-	= { rounded_up_period, height -rounded_up_period };
+	= min(dst_y +height, Y_RINGLAW) - dst_y;
+u9 heights[2]
+	= {         rounded_up_period,
+	    height -rounded_up_period };
 unsigned i;
 	for (i = 0; i < 2; ++i) {
-		if (0 == sep[i])
+		if (0 == heights[i])
 			break;
 		bpp16_set (&m_->frontend.b20to8,
-		           x, frontend_y, width, sep[i],
+		           x, dst_y, width, heights[i],
 		           0x0000);
 		 bpp8_set (&m_->frontend.b7to0,
-		           x, frontend_y, width, sep[i],
+		           x, dst_y, width, heights[i],
 		           ' ');
 		 bpp8_set (&m_->frontend.sgr1,
-		           x, frontend_y, width, sep[i],
+		           x, dst_y, width, heights[i],
 		           0);
 		bpp21_set (&m_->frontend.fgcl3to24,
-		           x, frontend_y, width, sep[i],
+		           x, dst_y, width, heights[i],
 		           0);
 		bpp21_set (&m_->frontend.bgcl3to24,
-		           x, frontend_y, width, sep[i],
+		           x, dst_y, width, heights[i],
 		           0);
 		 bpp8_set (&m_->frontend.sgr2,
-		           x, frontend_y, width, sep[i],
+		           x, dst_y, width, heights[i],
 		           0);
 		 bpp1_set (&m_->frontend.showmask,
-		           x, frontend_y, width, sep[i],
+		           x, dst_y, width, heights[i],
 		           0);
-		frontend_y = RING_ADD(FRONTEND_Y_RINGLAW, sep[i],
-		                      frontend_y);
+		dst_y //= RING_ADD(Y_RINGLAW, heights[i], dst_y);
+		      = _frontend_y_add_sub (dst_y, heights[i], 0);
 	}
 }
 
 
-static void _copy_to_backlog_from (u9 frontend_y_begin,
-                                   u9 frontend_y_end)
+static void _copy_to_backlog_from (u9 y /*frontend_y_begin*/,
+                                   u9 height /*frontend_y_end*/)
 {
 on_ptout_s *m_ = &s_singlton;
 
-u9 y = frontend_y_begin;
-	while (! (frontend_y_end == y)) {
+//u9 y = frontend_y_begin;
+//	while (! (frontend_y_end == y))
+u9 y_begin = y, i;
+	for (i = 0; i < height; ++i)
+	{
+		y = _frontend_y_add_sub (y_begin, i, 0);
 const void *showmask;
 const u8 *b7to0, *sgr1, *sgr2; const u16 *b20to8;
 const u21 *fgcl3to24, *bgcl3to24;
@@ -561,7 +631,8 @@ const u21 *fgcl3to24, *bgcl3to24;
 		text_backlog->add (m_->ws_col,
 		                   showmask, b7to0, b20to8, sgr1, sgr2,
 		                   fgcl3to24, bgcl3to24);
-		y = RING_ADD(FRONTEND_Y_RINGLAW, y, 1);
+//		y = RING_ADD(Y_RINGLAW, y, 1);
+//		y = _frontend_y_add_sub (y, 1, 0);
 	}
 }
 
@@ -591,42 +662,70 @@ on_ptout_s *m_ = &s_singlton;
 unexpected(1 == have_to)
 	have_to = 1;
 
-flow_bug(m_->backlog_y_end <= m_->backlog_y_of_pt_top)
-u9 hided_frontend
-	= (u9)(m_->backlog_y_of_pt_top -m_->backlog_y_end);
-	
+u9 frontend_y_max
+		= _frontend_y_add_sub (0, 0, 1);
 u9 able_to
-	= FRONTEND_Y_SIZE -(hided_frontend +m_->ws_row);
+	= frontend_y_max -(m_->hided_frontend +m_->ws_row);
 	if (able_to < have_to) {
-u9 moving_y_begin, moving_y_end;
-		moving_y_begin = RING_SUB(FRONTEND_Y_RINGLAW,
-		                          m_->frontend_y_of_pt_top,
-		                          hided_frontend);
-		moving_y_end   = RING_ADD(FRONTEND_Y_RINGLAW,
-		                          moving_y_begin, have_to -able_to);
+//u9 moving_y_begin, moving_y_end;
+//		moving_y_begin = RING_SUB(Y_RINGLAW,
+//		                          m_->y_of_pt_top,
+//		                          m_->hided_frontend);
+u9 moving_y
+		= _frontend_y_add_sub (m_->y_of_pt_top,
+		                       0, m_->hided_frontend);
+//		moving_y_end   = RING_ADD(Y_RINGLAW,
+//		                          moving_y_begin, have_to -able_to);
+//u9 moving_y_end
+//		= _frontend_y_add_sub (moving_y_begin,
+//		                       have_to -able_to, 0);
 
-		_copy_to_backlog_from (moving_y_begin, moving_y_end);
+//		_copy_to_backlog_from (moving_y_begin, moving_y_end);
+		_copy_to_backlog_from (moving_y, have_to -able_to);
 
 		m_->backlog_y_end += have_to -able_to;
+		m_->hided_frontend -= have_to -able_to;
 
-		// Is moved text over the bottom of frontend?
-		if (moving_y_end < moving_y_begin) {
-			// erase a part of moved text over the bottom of frontend
+u9 frontend_law
+		= _frontend_y_add_sub (0, 0, 1) +1;
+u9 rounded_up_period
+		= min(moving_y +(have_to -able_to), frontend_law)
+		-     moving_y;
+u9 heights[2]
+		= {                     rounded_up_period,
+		    (have_to -able_to) -rounded_up_period };
+unsigned i;
+		for (i = 0; i < 2; ++i) {
+			if (0 == heights[i])
+				break;
 			bpp1_set (&m_->frontend.showmask,
-			          0, 0, m_->ws_col, moving_y_end,
+			          0, moving_y,
+			          m_->ws_col, heights[i],
 			          0);
-			moving_y_end = FRONTEND_Y_RINGLAW;
+			moving_y = _frontend_y_add_sub (moving_y, heights[i], 0);
+
+//		// Is moved text over the bottom of frontend?
+//		if (moving_y_end < moving_y_begin) {
+//			// erase a part of moved text over the bottom of frontend
+//			bpp1_set (&m_->frontend.showmask,
+//			          0, 0,
+//			          m_->ws_col, moving_y_end,
+//			          0);
+//			moving_y_end = Y_RINGLAW;
+//		}
+//		// erase entirely or remainded moved text
+//		bpp1_set (&m_->frontend.showmask,
+//		          0, moving_y_begin,
+//		          m_->ws_col, moving_y_end -moving_y_begin,
+//		          0);
 		}
-		// erase entirely or remainded moved text
-		bpp1_set (&m_->frontend.showmask,
-		          0, moving_y_begin,
-		          m_->ws_col, moving_y_end -moving_y_begin,
-		          0);
 	}
-	m_->frontend_y_of_pt_top = RING_ADD(FRONTEND_Y_RINGLAW,
-	                                    m_->frontend_y_of_pt_top,
-	                                    have_to);
-	m_->backlog_y_of_pt_top += have_to;
+//	m_->y_of_pt_top = RING_ADD(Y_RINGLAW,
+//	                           m_->y_of_pt_top,
+//	                           have_to);
+	m_->y_of_pt_top = _frontend_y_add_sub (m_->y_of_pt_top,
+	                                       have_to, 0);
+	m_->hided_frontend += have_to;
 }
 
 static u1 _line_feed ()
@@ -664,10 +763,9 @@ static unsigned _save_frontend (void *dst_)
 on_ptout_s *m_ = &s_singlton;
 
 u8 *dst = (u8 *)dst_;
-u9 frontend_y
-	= _frontend_y_from (0);
 unsigned used = 0;
 
+	used += usizeof(u32); // (*)refer the end of function
 	if (dst)
 		store_le16 (dst +used, m_->ws_col);
 	used += usizeof(u16);
@@ -675,51 +773,61 @@ unsigned used = 0;
 		store_le16 (dst +used, m_->ws_row);
 	used += usizeof(u16);
 	if (dst)
-		store_le16 (dst +used, m_->frontend_y_of_pt_top);
+		store_le16 (dst +used, m_->y_of_pt_top);
 	used += usizeof(u16);
-u9 hided_frontend
-	= m_->backlog_y_of_pt_top -m_->backlog_y_end;
 	if (dst)
-		store_le16 (dst +used, hided_frontend);
+		store_le16 (dst +used, m_->hided_frontend);
 	used += usizeof(u16);
 
 	if (dst)
 		bpp16_read (&m_->frontend.b20to8,
-		            0, 0, m_->ws_col, FRONTEND_Y_RINGLAW,
+		            0, 0, m_->ws_col, Y_RINGLAW,
 		            dst +used);
-	used += usizeof(u16) * m_->ws_col * FRONTEND_Y_RINGLAW;
+	used += usizeof(u16) * m_->ws_col * Y_RINGLAW;
 	if (dst)
 		bpp8_read (&m_->frontend.b7to0,
-		           0, 0, m_->ws_col, FRONTEND_Y_RINGLAW,
+		           0, 0, m_->ws_col, Y_RINGLAW,
 		           dst +used);
-	used += m_->ws_col * FRONTEND_Y_RINGLAW;
+	used += m_->ws_col * Y_RINGLAW;
 	if (dst)
 		bpp8_read (&m_->frontend.sgr1,
-		           0, 0, m_->ws_col, FRONTEND_Y_RINGLAW,
+		           0, 0, m_->ws_col, Y_RINGLAW,
 		           dst +used);
-	used += m_->ws_col * FRONTEND_Y_RINGLAW;
+	used += m_->ws_col * Y_RINGLAW;
 	if (dst)
 		bpp21_read (&m_->frontend.fgcl3to24,
-		            0, 0, m_->ws_col, FRONTEND_Y_RINGLAW,
+		            0, 0, m_->ws_col, Y_RINGLAW,
 		            dst +used);
-	used += usizeof(u21) * m_->ws_col * FRONTEND_Y_RINGLAW;
+	used += usizeof(u21) * m_->ws_col * Y_RINGLAW;
 	if (dst)
 		bpp21_read (&m_->frontend.bgcl3to24,
-		            0, 0, m_->ws_col, FRONTEND_Y_RINGLAW,
+		            0, 0, m_->ws_col, Y_RINGLAW,
 		            dst +used);
-	used += usizeof(u21) * m_->ws_col * FRONTEND_Y_RINGLAW;
+	used += usizeof(u21) * m_->ws_col * Y_RINGLAW;
 	if (dst)
 		bpp8_read (&m_->frontend.sgr2,
-		           0, 0, m_->ws_col, FRONTEND_Y_RINGLAW,
+		           0, 0, m_->ws_col, Y_RINGLAW,
 		           dst +used);
-	used += m_->ws_col * FRONTEND_Y_RINGLAW;
+	used += m_->ws_col * Y_RINGLAW;
 	if (dst)
 		bpp1_read (&m_->frontend.showmask,
-		           0, 0, m_->ws_col, FRONTEND_Y_RINGLAW,
+		           0, 0, m_->ws_col, Y_RINGLAW,
 		           dst +used);
 	// TODO: (*2)
-//	used += ALIGN(8, m_->ws_col) / 8 * FRONTEND_Y_RINGLAW;
-	used +=          m_->ws_col      * FRONTEND_Y_RINGLAW;
+//	used += ALIGN(8, m_->ws_col) / 8 * Y_RINGLAW;
+	used +=          m_->ws_col      * Y_RINGLAW;
+
+unexpected(usizeof(m_->cursor_x) <= 2)
+unexpected(usizeof(m_->cursor_y) <= 2)
+	if (dst) {
+		store_le16 (dst +used +0, m_->cursor_x);
+		store_le16 (dst +used +2, m_->cursor_y);
+	}
+	used += 4;
+
+unexpected(usizeof(used) <= 4)
+	if (dst)
+		store_le32 (dst +0, used); // (*)total size
 
 	return used;
 }
@@ -729,17 +837,18 @@ static void _load_frontend (const void *src_)
 on_ptout_s *m_ = &s_singlton;
 
 const u8 *src = (const u8 *)src_;
-u9 frontend_y
-	= _frontend_y_from (0);
 unsigned used = 0;
 
+u32 supposed_size
+	= load_le32 (src +used);
+	used += usizeof(u32);
 u10 ws_col; u9 ws_row;
 	ws_col = load_le16 (src +used);
 	used += usizeof(u16);
 	ws_row = load_le16 (src +used);
 	used += usizeof(u16);
 
-u9 frontend_y_of_pt_top
+u9 y_of_pt_top
 	= load_le16 (src +used);
 	used += usizeof(u16);
 u9 hided_frontend
@@ -747,35 +856,35 @@ u9 hided_frontend
 	used += usizeof(u16);
 
 	bpp16_write (&m_->frontend.b20to8,
-	             0, 0, ws_col, FRONTEND_Y_RINGLAW,
+	             0, 0, ws_col, Y_RINGLAW,
 	             src +used);
-	used += usizeof(u16) * ws_col * FRONTEND_Y_RINGLAW;
+	used += usizeof(u16) * ws_col * Y_RINGLAW;
 	bpp8_write (&m_->frontend.b7to0,
-	            0, 0, ws_col, FRONTEND_Y_RINGLAW,
+	            0, 0, ws_col, Y_RINGLAW,
 	            src +used);
-	used += ws_col * FRONTEND_Y_RINGLAW;
+	used += ws_col * Y_RINGLAW;
 	bpp8_write (&m_->frontend.sgr1,
-	            0, 0, ws_col, FRONTEND_Y_RINGLAW,
+	            0, 0, ws_col, Y_RINGLAW,
 	            src +used);
-	used += ws_col * FRONTEND_Y_RINGLAW;
+	used += ws_col * Y_RINGLAW;
 	bpp21_write (&m_->frontend.fgcl3to24,
-	             0, 0, ws_col, FRONTEND_Y_RINGLAW,
+	             0, 0, ws_col, Y_RINGLAW,
 	             src +used);
-	used += usizeof(u21) * ws_col * FRONTEND_Y_RINGLAW;
+	used += usizeof(u21) * ws_col * Y_RINGLAW;
 	bpp21_write (&m_->frontend.bgcl3to24,
-	             0, 0, ws_col, FRONTEND_Y_RINGLAW,
+	             0, 0, ws_col, Y_RINGLAW,
 	             src +used);
-	used += usizeof(u21) * ws_col * FRONTEND_Y_RINGLAW;
+	used += usizeof(u21) * ws_col * Y_RINGLAW;
 	bpp8_write (&m_->frontend.sgr2,
-	            0, 0, ws_col, FRONTEND_Y_RINGLAW,
+	            0, 0, ws_col, Y_RINGLAW,
 	            src +used);
-	used += ws_col * FRONTEND_Y_RINGLAW;
+	used += ws_col * Y_RINGLAW;
 	bpp1_write (&m_->frontend.showmask,
-	            0, 0, ws_col, FRONTEND_Y_RINGLAW,
+	            0, 0, ws_col, Y_RINGLAW,
 	            src +used);
 	// TODO: (*2)
-//	used += ALIGN(8, ws_col) / 8 * FRONTEND_Y_RINGLAW;
-	used +=          ws_col      * FRONTEND_Y_RINGLAW;
+//	used += ALIGN(8, ws_col) / 8 * Y_RINGLAW;
+	used +=          ws_col      * Y_RINGLAW;
 
 	if (ws_row < m_->ws_row)
 		_erase (0, ws_row,
@@ -784,19 +893,28 @@ u9 hided_frontend
 		_erase (ws_col, 0,
 		        m_->ws_col -ws_col, max(ws_row, m_->ws_row));
 
-	m_->frontend_y_of_pt_top = frontend_y_of_pt_top;
-	m_->backlog_y_of_pt_top = m_->backlog_y_end +hided_frontend;
+	m_->y_of_pt_top = y_of_pt_top;
+	m_->hided_frontend = hided_frontend;
 	// frontend size is shrinked than saved size?
 	if (m_->ws_row < ws_row) {
 u9 shrinking
 		= ws_row - m_->ws_row;
-		m_->frontend_y_of_pt_top = RING_ADD(FRONTEND_Y_RINGLAW,
-		                                    m_->frontend_y_of_pt_top,
-		                                    shrinking);
+//		m_->y_of_pt_top = RING_ADD(Y_RINGLAW,
+//		                           m_->y_of_pt_top,
+//		                           shrinking);
+		m_->y_of_pt_top = _frontend_y_add_sub (m_->y_of_pt_top,
+		                                       shrinking, 0);
 		; /* TODO: fit cursor position to new frontend size
 		           if it's needed. */
-		m_->backlog_y_of_pt_top += shrinking;
+		m_->hided_frontend += shrinking;
 	}
+
+unexpected(usizeof(m_->cursor_x) <= 2)
+unexpected(usizeof(m_->cursor_y) <= 2)
+	m_->cursor_x = load_le16 (src +used +0);
+	m_->cursor_y = load_le16 (src +used +2);
+
+unexpected(supposed_size == used) // PENDING: (*3)
 }
 
 ///////////////////////////////////////////////////////////////
@@ -1175,8 +1293,6 @@ no_memory(m_->stdscrn)
 		m_->stdscrn_max = pow2_ge(cb);
 	}
 	_save_frontend (m_->stdscrn);
-	m_->backup_stdscrn_cursor_x = m_->cursor_x;
-	m_->backup_stdscrn_cursor_y = m_->cursor_y;
 
 	_erase (0, 0, m_->ws_col, m_->ws_row);
 	m_->cursor_x = m_->cursor_y = 0;
@@ -1192,9 +1308,6 @@ on_ptout_s *m_ = &s_singlton;
 	if (!m_->is_extscrn)
 		return;
 	_load_frontend (m_->stdscrn);
-
-	m_->cursor_x = m_->backup_stdscrn_cursor_x;
-	m_->cursor_y = m_->backup_stdscrn_cursor_y;
 
 	m_->is_extscrn = 0;
 	_on_changed (0, 0, 0, 0);
@@ -1371,18 +1484,19 @@ u1 is_utf8_pending
 				_set_text (m_->cursor_x, m_->cursor_y, uni21);
 u2 uni21_width;
 				if (0xffff < uni21)
-					uni21_width = 2; // PENDING: (*3)
+					uni21_width = 2; // PENDING: (*4)
 				else
 				   uni21_width = wcwidth_bugfix ((wchar_t)(u16)uni21);
 				_on_changed (m_->cursor_x, m_->cursor_y, uni21_width, 1);
 u9 frontend_y
-				= _frontend_y_from (m_->cursor_y);
+//				= _frontend_y_from (m_->cursor_y);
+				= _frontend_y_add_sub (m_->y_of_pt_top, m_->cursor_y, 0);
 				bpp1_set (&m_->frontend.showmask,
 				          m_->cursor_x, frontend_y,
 				          min(uni21_width, m_->ws_col -m_->cursor_x), 1,
 				          1);
 				m_->cursor_x += uni21_width;
-				if (! (m_->cursor_x < m_->ws_col)) { // NOTE: (*4)
+				if (! (m_->cursor_x < m_->ws_col)) { // NOTE: (*5)
 					m_->cursor_x = 0;
 u1 is_rolled_up
 					= _line_feed ();
@@ -1483,7 +1597,9 @@ u1 is_escseq_terminated = 0;
 				if ('\033' == *p) {
 					++p, m_->is_parsing_embedded_image = 1;
 u24 backlog_y
-					= _backlog_y_from_pt_y (m_->cursor_y);
+//					= _backlog_y_from_pt_y (m_->cursor_y);
+					= m_->backlog_y_end +m_->hided_frontend
+					                    +m_->cursor_y;
 					image_backlog->setpos (m_->cursor_x, backlog_y);
 					continue; // need to check (p < end)
 				}
@@ -1645,12 +1761,12 @@ u1 *showmask; u21 *uni21; u24 *fgcl24, *bgcl24; SGR *sgr;
 u24 backlog_y;
 		if (! (m_->is_backlog_mode
 		    && m_->backlog_y_of_ws_top +ws_y
-		     < m_->backlog_y_of_pt_top)) {
+		     < m_->backlog_y_end +m_->hided_frontend)) {
 u9 delta_y = 0;
 			if (m_->is_backlog_mode)
-				delta_y = (u9)(m_->backlog_y_of_pt_top
+				delta_y = (u9)(m_->backlog_y_end +m_->hided_frontend
 				             - m_->backlog_y_of_ws_top);
-			if (! (ws_y < FRONTEND_Y_SIZE)) // safety
+			if (! (ws_y < FRONTEND_Y_MAX)) // safety
 #ifdef BPP1_C_IS_FAKE
 				memset (showmask, 0, sizeof(u1) * (x_end -x_begin));
 #else
@@ -1658,17 +1774,20 @@ u9 delta_y = 0;
 #endif
 			else {
 u9 frontend_y
-				= _frontend_y_from (ws_y);
-				if (0 < delta_y)
-					frontend_y = RING_SUB(FRONTEND_Y_RINGLAW,
-					                      frontend_y,
-					                      delta_y); // TODO: (*5)
+//				= _frontend_y_from (ws_y);
+				= _frontend_y_add_sub (m_->y_of_pt_top, ws_y, delta_y);
+//				if (0 < delta_y)
+//					frontend_y = RING_SUB(Y_RINGLAW,
+//					                      frontend_y,
+//					                      delta_y); // TODO: (*6)
 				_get_text (frontend_y,
 				           x_begin, x_end -x_begin,
 				           showmask, uni21,
 				           fgcl24, bgcl24, sgr);
 			}
-			backlog_y = _backlog_y_from_pt_y (ws_y);
+			backlog_y //= _backlog_y_from_pt_y (ws_y);
+			          = m_->backlog_y_end +m_->hided_frontend
+			                              +ws_y;
 			backlog_y -= delta_y;
 		}
 		else {
@@ -1681,11 +1800,12 @@ u9 frontend_y
 			}
 			else /*if (m_->backlog_y_end <= backlog_y)*/ {
 u9 delta_y
-				= (u9)(m_->backlog_y_of_pt_top -backlog_y);
+				= (u9)(m_->backlog_y_end +m_->hided_frontend -backlog_y);
 u9 frontend_y
-				= RING_SUB(FRONTEND_Y_RINGLAW,
-				           m_->frontend_y_of_pt_top,
-				           delta_y); // TODO: (*5)
+//				= RING_SUB(Y_RINGLAW,
+//				           m_->y_of_pt_top,
+//				           delta_y); // TODO: (*6)
+				= _frontend_y_add_sub (m_->y_of_pt_top, 0, delta_y);
 				_get_text (frontend_y,
 				           x_begin, x_end -x_begin,
 				           showmask, uni21,
@@ -1764,12 +1884,14 @@ static bool _on_backlog_key_gdk2 (u16 keycode, u1 is_keydown)
 {
 on_ptout_s *m_ = &s_singlton;
 
+u24 backlog_y_of_pt_top
+	= m_->backlog_y_end +m_->hided_frontend;
 	if (! (TRUE == m_->is_backlog_mode)) {
 		m_->is_backlog_mode = TRUE;
-		m_->backlog_y_of_ws_top = m_->backlog_y_of_pt_top;
+		m_->backlog_y_of_ws_top = backlog_y_of_pt_top;
 	}
 
-static const u16 WASTE_INDENT_GUARD = 0; // NOTE: (*6)
+static const u16 WASTE_INDENT_GUARD = 0; // NOTE: (*7)
 u1 quitkey_detected = FALSE;
 	if (!is_keydown) {
 		switch (keycode) {
@@ -1792,10 +1914,10 @@ u1 position_changed = FALSE;
 		position_changed = TRUE;
 		break;
 	case 'f': case GDK_KEY_Right: case GDK_KEY_Page_Down:
-		if (! (m_->backlog_y_of_ws_top < m_->backlog_y_of_pt_top))
+		if (! (m_->backlog_y_of_ws_top < backlog_y_of_pt_top))
 			break;
 		m_->backlog_y_of_ws_top += min(m_->ws_row,
-		                               m_->backlog_y_of_pt_top
+		                               backlog_y_of_pt_top
 		                              -m_->backlog_y_of_ws_top);
 		position_changed = TRUE;
 		break;
@@ -1806,7 +1928,7 @@ u1 position_changed = FALSE;
 		position_changed = TRUE;
 		break;
 	case 'j': case GDK_KEY_Down:
-		if (! (m_->backlog_y_of_ws_top < m_->backlog_y_of_pt_top))
+		if (! (m_->backlog_y_of_ws_top < backlog_y_of_pt_top))
 			break;
 		++m_->backlog_y_of_ws_top;
 		position_changed = TRUE;
@@ -1828,6 +1950,8 @@ u1 position_changed = FALSE;
 
 static const READABILITY_SUGAR_ON_PTOUT _on_ptout = {
 	.ctor = _ctor,
+	.load_frontend = _load_frontend,
+	.save_frontend = _save_frontend,
 	.set_frontend_size = _set_frontend_size,
 	.write_output = _write_output,
 	.draw_to_gdk2 = _draw_to_gdk2,
@@ -1850,10 +1974,13 @@ const READABILITY_SUGAR_ON_PTOUT *on_ptout = &_on_ptout;
    If "bpp1" will be given right 1-bit coding, these coding can
    be enabled.
 
-   PENDING: (*3)
+	PENDING: (*3)
+	Now doesn't recovery size error after checking file version.
+
+   PENDING: (*4)
    U+010000 - U+1FFFFF is always wide character?
 
-   NOTE: (*4)
+   NOTE: (*5)
    If the following will be broken at right edge of screen,
    the bug will be occured, where cursor turns back left edge
    without feeding line.
@@ -1864,11 +1991,11 @@ const READABILITY_SUGAR_ON_PTOUT *on_ptout = &_on_ptout;
    2 bytes of " \r" are sent by shell on posix_openpt(), 2 bytes
    of later causes bug.
 
-   TODO: (*5)
-   Using RING_SUB gives a detail of design ('FRONTEND_Y_RINGLAW')
+   TODO: (*6)
+   Using RING_SUB gives a detail of design ('Y_RINGLAW')
    exposed out of "core manipulating", it prevents from loose
    coupling. "hided_frontend" handling has to be refactored.
    
-   NOTE: (*6)
+   NOTE: (*7)
 	It is needed to avoid any defined keycode or causes wrong
    quiting. */

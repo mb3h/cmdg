@@ -61,6 +61,9 @@ typedef uint64_t u64;
 #define DEFAULT_SB_HEIGHT 21
 #define DEFAULT_SB_FONT_NAME "Ubuntu Mono 12"
 
+/* setting when SAVE_PATH configuration not found */
+#define DEFAULT_SAVE_PATH "./default-save"
+
 ///////////////////////////////////////////////////////////////
 // VT100
 
@@ -127,12 +130,17 @@ const char *statusbar_font_name
 	= conf->read_cstr (CONF_SB_FONT_NAME,
 	                   err_cstr = DEFAULT_SB_FONT_NAME);
 
+const char *save_path_prefix
+	= conf->read_cstr (CONF_SAVE_PATH,
+	                   err_cstr = DEFAULT_SAVE_PATH);
+
 	// GTK window
 bool ok
 	= gtk2_windowing->create_gui (gdk2_keyin->on_key,
 	                              _on_gui_resized,
 	                              ws_x, ws_y,
-	                              statusbar_height);
+	                              statusbar_height,
+	                              save_path_prefix);
 	if (!ok)
 		return -1;
 
@@ -143,8 +151,15 @@ GtkDrawingArea *da
 
 	// font
 const char *font_name
-	= conf->read_cstr (CONF_FONT_NAME, err_cstr = DEFAULT_FONT_NAME);
-	gtk2_font->load_pango (font_name, GTK_WIDGET(da));
+	= conf->read_cstr (CONF_FONT_NAME,
+	                   err_cstr = DEFAULT_FONT_NAME);
+u1 is_outside_pixel_font
+	= ('/' == font_name[0] ||
+	   0 == memcmp ("./", font_name, 2)) ? TRUE : FALSE;
+	if (is_outside_pixel_font)
+		gtk2_font->load (font_name);
+	else
+		gtk2_font->load_pango (font_name, GTK_WIDGET(da));
 u10 ws_col, ws_row;
 	ws_col = ws_width / gtk2_font->width();
 	ws_row = ws_height / gtk2_font->height();

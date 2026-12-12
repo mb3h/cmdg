@@ -67,6 +67,7 @@ typedef struct {
 	              /*u24*/ uint32_t *fgcl24,
 	              /*u24*/ uint32_t *bgcl24,
 	              SGR *sgr);
+	_Bool (*save) (int fd, /*u40*/ uint64_t *total_written);
 } READABILITY_SUGAR_TEXT_BACKLOG;
 extern const READABILITY_SUGAR_TEXT_BACKLOG *text_backlog;
 

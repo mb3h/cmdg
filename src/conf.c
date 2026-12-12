@@ -120,6 +120,7 @@ FILE *fp;
 	fprintf (fp, "#" CONF_WS_Y         " = " "\n");
 	fprintf (fp, "#" CONF_SB_HEIGHT    " = " "\n");
 	fprintf (fp, "#" CONF_SB_FONT_NAME " = " DEFAULT_FONT_NAME "\n");
+	fprintf (fp, "#" CONF_SAVE_PATH    " = " "\n");
 
 	fclose (fp);
 	return true;

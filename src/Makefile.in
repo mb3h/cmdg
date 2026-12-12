@@ -107,8 +107,9 @@ am_cmdg_OBJECTS = cmdg-cmdg.$(OBJEXT) cmdg-conf.$(OBJEXT) \
 	cmdg-gtk2_windowing.$(OBJEXT) cmdg-on_ptout.$(OBJEXT) \
 	cmdg-text_backlog.$(OBJEXT) cmdg-vt100_parser.$(OBJEXT) \
 	cmdg-gtk2_font.$(OBJEXT) cmdg-image_backlog.$(OBJEXT) \
-	cmdg-bpp1.$(OBJEXT) cmdg-bpp8.$(OBJEXT) cmdg-bpp16.$(OBJEXT) \
-	cmdg-bpp32.$(OBJEXT) cmdg-unicode.$(OBJEXT) \
+	cmdg-ext2.$(OBJEXT) cmdg-bpp1.$(OBJEXT) cmdg-bpp8.$(OBJEXT) \
+	cmdg-bpp16.$(OBJEXT) cmdg-bpp32.$(OBJEXT) \
+	cmdg-unicode.$(OBJEXT) cmdg-workdir.$(OBJEXT) \
 	cmdg-memory_usage.$(OBJEXT) helper/cmdg-pow2_ge.$(OBJEXT)
 cmdg_OBJECTS = $(am_cmdg_OBJECTS)
 cmdg_DEPENDENCIES =
@@ -132,14 +133,14 @@ am__maybe_remake_depfiles = depfiles
 am__depfiles_remade = ./$(DEPDIR)/cmdg-bpp1.Po \
 	./$(DEPDIR)/cmdg-bpp16.Po ./$(DEPDIR)/cmdg-bpp32.Po \
 	./$(DEPDIR)/cmdg-bpp8.Po ./$(DEPDIR)/cmdg-cmdg.Po \
-	./$(DEPDIR)/cmdg-conf.Po ./$(DEPDIR)/cmdg-gdk2_keyin.Po \
-	./$(DEPDIR)/cmdg-gtk2_font.Po \
+	./$(DEPDIR)/cmdg-conf.Po ./$(DEPDIR)/cmdg-ext2.Po \
+	./$(DEPDIR)/cmdg-gdk2_keyin.Po ./$(DEPDIR)/cmdg-gtk2_font.Po \
 	./$(DEPDIR)/cmdg-gtk2_windowing.Po \
 	./$(DEPDIR)/cmdg-image_backlog.Po \
 	./$(DEPDIR)/cmdg-memory_usage.Po ./$(DEPDIR)/cmdg-on_ptout.Po \
 	./$(DEPDIR)/cmdg-pseudo_vt100.Po \
 	./$(DEPDIR)/cmdg-text_backlog.Po ./$(DEPDIR)/cmdg-unicode.Po \
-	./$(DEPDIR)/cmdg-vt100_parser.Po \
+	./$(DEPDIR)/cmdg-vt100_parser.Po ./$(DEPDIR)/cmdg-workdir.Po \
 	helper/$(DEPDIR)/cmdg-pow2_ge.Po
 am__mv = mv -f
 AM_V_lt = $(am__v_lt_@AM_V@)
@@ -304,12 +305,12 @@ cmdg_SOURCES = cmdg.c appconst.h \
                gdk2_keyin.h pseudo_vt100.h gtk2_windowing.h \
                on_ptout.c text_backlog.c vt100_parser.c \
                on_ptout.h text_backlog.h vt100_parser.h \
-               gtk2_font.c image_backlog.c \
-               gtk2_font.h image_backlog.h \
+               gtk2_font.c image_backlog.c ext2.c \
+               gtk2_font.h image_backlog.h ext2.h \
                bpp1.c bpp8.c bpp16.c bpp32.c \
                bpp1.h bpp8.h bpp16.h bpp32.h \
-               unicode.c memory_usage.c helper/pow2_ge.c \
-               unicode.h memory_usage.h helper/pow2_ge.h
+               unicode.c workdir.c memory_usage.c helper/pow2_ge.c \
+               unicode.h workdir.h memory_usage.h helper/pow2_ge.h
 
 all: all-am
 
@@ -412,6 +413,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-bpp8.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-cmdg.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-conf.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-ext2.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-gdk2_keyin.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-gtk2_font.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-gtk2_windowing.Po@am__quote@ # am--include-marker
@@ -422,6 +424,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-text_backlog.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-unicode.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-vt100_parser.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdg-workdir.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@helper/$(DEPDIR)/cmdg-pow2_ge.Po@am__quote@ # am--include-marker
 
 $(am__depfiles_remade):
@@ -586,6 +589,20 @@ cmdg-image_backlog.obj: image_backlog.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -c -o cmdg-image_backlog.obj `if test -f 'image_backlog.c'; then $(CYGPATH_W) 'image_backlog.c'; else $(CYGPATH_W) '$(srcdir)/image_backlog.c'; fi`
 
+cmdg-ext2.o: ext2.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -MT cmdg-ext2.o -MD -MP -MF $(DEPDIR)/cmdg-ext2.Tpo -c -o cmdg-ext2.o `test -f 'ext2.c' || echo '$(srcdir)/'`ext2.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/cmdg-ext2.Tpo $(DEPDIR)/cmdg-ext2.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='ext2.c' object='cmdg-ext2.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -c -o cmdg-ext2.o `test -f 'ext2.c' || echo '$(srcdir)/'`ext2.c
+
+cmdg-ext2.obj: ext2.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -MT cmdg-ext2.obj -MD -MP -MF $(DEPDIR)/cmdg-ext2.Tpo -c -o cmdg-ext2.obj `if test -f 'ext2.c'; then $(CYGPATH_W) 'ext2.c'; else $(CYGPATH_W) '$(srcdir)/ext2.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/cmdg-ext2.Tpo $(DEPDIR)/cmdg-ext2.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='ext2.c' object='cmdg-ext2.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -c -o cmdg-ext2.obj `if test -f 'ext2.c'; then $(CYGPATH_W) 'ext2.c'; else $(CYGPATH_W) '$(srcdir)/ext2.c'; fi`
+
 cmdg-bpp1.o: bpp1.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -MT cmdg-bpp1.o -MD -MP -MF $(DEPDIR)/cmdg-bpp1.Tpo -c -o cmdg-bpp1.o `test -f 'bpp1.c' || echo '$(srcdir)/'`bpp1.c
 @am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/cmdg-bpp1.Tpo $(DEPDIR)/cmdg-bpp1.Po
@@ -655,6 +672,20 @@ cmdg-unicode.obj: unicode.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='unicode.c' object='cmdg-unicode.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -c -o cmdg-unicode.obj `if test -f 'unicode.c'; then $(CYGPATH_W) 'unicode.c'; else $(CYGPATH_W) '$(srcdir)/unicode.c'; fi`
+
+cmdg-workdir.o: workdir.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -MT cmdg-workdir.o -MD -MP -MF $(DEPDIR)/cmdg-workdir.Tpo -c -o cmdg-workdir.o `test -f 'workdir.c' || echo '$(srcdir)/'`workdir.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/cmdg-workdir.Tpo $(DEPDIR)/cmdg-workdir.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='workdir.c' object='cmdg-workdir.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -c -o cmdg-workdir.o `test -f 'workdir.c' || echo '$(srcdir)/'`workdir.c
+
+cmdg-workdir.obj: workdir.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -MT cmdg-workdir.obj -MD -MP -MF $(DEPDIR)/cmdg-workdir.Tpo -c -o cmdg-workdir.obj `if test -f 'workdir.c'; then $(CYGPATH_W) 'workdir.c'; else $(CYGPATH_W) '$(srcdir)/workdir.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/cmdg-workdir.Tpo $(DEPDIR)/cmdg-workdir.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='workdir.c' object='cmdg-workdir.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -c -o cmdg-workdir.obj `if test -f 'workdir.c'; then $(CYGPATH_W) 'workdir.c'; else $(CYGPATH_W) '$(srcdir)/workdir.c'; fi`
 
 cmdg-memory_usage.o: memory_usage.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(cmdg_CFLAGS) $(CFLAGS) -MT cmdg-memory_usage.o -MD -MP -MF $(DEPDIR)/cmdg-memory_usage.Tpo -c -o cmdg-memory_usage.o `test -f 'memory_usage.c' || echo '$(srcdir)/'`memory_usage.c
@@ -818,6 +849,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/cmdg-bpp8.Po
 	-rm -f ./$(DEPDIR)/cmdg-cmdg.Po
 	-rm -f ./$(DEPDIR)/cmdg-conf.Po
+	-rm -f ./$(DEPDIR)/cmdg-ext2.Po
 	-rm -f ./$(DEPDIR)/cmdg-gdk2_keyin.Po
 	-rm -f ./$(DEPDIR)/cmdg-gtk2_font.Po
 	-rm -f ./$(DEPDIR)/cmdg-gtk2_windowing.Po
@@ -828,6 +860,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/cmdg-text_backlog.Po
 	-rm -f ./$(DEPDIR)/cmdg-unicode.Po
 	-rm -f ./$(DEPDIR)/cmdg-vt100_parser.Po
+	-rm -f ./$(DEPDIR)/cmdg-workdir.Po
 	-rm -f helper/$(DEPDIR)/cmdg-pow2_ge.Po
 	-rm -f Makefile
 distclean-am: clean-am distclean-compile distclean-generic \
@@ -880,6 +913,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/cmdg-bpp8.Po
 	-rm -f ./$(DEPDIR)/cmdg-cmdg.Po
 	-rm -f ./$(DEPDIR)/cmdg-conf.Po
+	-rm -f ./$(DEPDIR)/cmdg-ext2.Po
 	-rm -f ./$(DEPDIR)/cmdg-gdk2_keyin.Po
 	-rm -f ./$(DEPDIR)/cmdg-gtk2_font.Po
 	-rm -f ./$(DEPDIR)/cmdg-gtk2_windowing.Po
@@ -890,6 +924,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/cmdg-text_backlog.Po
 	-rm -f ./$(DEPDIR)/cmdg-unicode.Po
 	-rm -f ./$(DEPDIR)/cmdg-vt100_parser.Po
+	-rm -f ./$(DEPDIR)/cmdg-workdir.Po
 	-rm -f helper/$(DEPDIR)/cmdg-pow2_ge.Po
 	-rm -f Makefile
 maintainer-clean-am: distclean-am maintainer-clean-generic

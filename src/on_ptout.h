@@ -19,6 +19,9 @@ typedef struct {
 	                                  /*u12*/ uint16_t width,
 	                                  /*u12*/ uint16_t height),
 	              _Bool acceptLFasCRLF);
+	void (*load_frontend) (const void *src);
+	unsigned (*save_frontend) (void *dst);
+
 	/*u9*/ uint16_t (*set_frontend_size) (/*u10*/ uint16_t ws_col,
 	                                       /*u9*/ uint16_t ws_row);
 	int (*write_output) (const char *buf, unsigned cb);

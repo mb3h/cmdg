@@ -15,6 +15,7 @@
 #define CONF_WS_Y         "ws_y"
 #define CONF_SB_HEIGHT    "statusbar_height"
 #define CONF_SB_FONT_NAME "statusbar_font_name"
+#define CONF_SAVE_PATH    "save_path_prefix"
 
 /* Readability sugar.
    Never use 'READABILITY_SUGAR_CONF' directly,

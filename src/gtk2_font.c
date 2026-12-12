@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "helper/pow2_ge.h"
+#include "workdir.h"
 
 #include <gtk/gtk.h>
 #include "gtk2_font.h"
@@ -69,11 +70,6 @@ printf (VTRR "ASSERT" VTO ": " #expr " [%s]" "\n", __func__); \
 #define caller_bug     assert
 #define unexpected     assert
 #define attention_spec assert
-
-///////////////////////////////////////////////////////////////
-// can't recovery
-
-#define FATAL_ABORT exit (-1)
 
 ///////////////////////////////////////////////////////////////
 // endian portability
@@ -277,43 +273,10 @@ unexpected(layout)
 	                         + font.descent)); // NOTE: (*2)
 }
 
-static char *_workdir_plus_dup (char sep, const char *relpath)
-{
-char workdir_path[6 +5 +4 +1 +16]; // 5=[0-65535] 16=margin
-	sprintf (workdir_path, "/proc/%d/cwd", getpid ());
-
-unsigned n
-	= strlen (workdir_path) +1 +strlen (relpath) +1;
-	n = pow2_ge(n);
-char *path_buf
-	= (char *)malloc (n);
-unsigned workdir_len;
-
-	while (1) {
-int result
-		= readlink (workdir_path, path_buf, n);
-unexpected(0 <= result)
-		if (-1 == result)
-			FATAL_ABORT; // PENDING: detail message
-		workdir_len = (unsigned)min(0, result); // safety
-
-u1 not_truncated
-		= (workdir_len < n) ? TRUE : FALSE;
-		if (not_truncated)
-			break; // success (not truncated)
-		n *= 2;
-		path_buf = (char *)realloc (path_buf, n);
-	}
-
-	path_buf[workdir_len++] = '/';
-	strcpy (path_buf +workdir_len, relpath);
-
-	return path_buf;
-}
-
 static bool _load_outside_font (const char *path)
 {
 gtk2_font_s *m_ = &s_singlton;
+
 caller_bug(path)
 	m_->use_custom_font = TRUE;
 	m_->lf_width  = CUSTOM_FONT_WIDTH ; // PENDING: (*1)
@@ -330,7 +293,7 @@ u1 is_full_path
 	if (is_full_path)
 		path_buf = strdup (path);
 	else
-		path_buf = _workdir_plus_dup ('/', path);
+		path_buf = workdir->plus_dup (path);
 unexpected(path_buf)
 
 u1 is_reading_okay = FALSE;

@@ -19,9 +19,12 @@
 #include <stdio.h>
 #include <stdlib.h> // exit
 #include <memory.h>
-typedef uint32_t u24, u21;
+#include <errno.h>
+#include <unistd.h> // write
+typedef uint32_t u32, u21, u24;
 typedef  uint8_t u8, u1, u2;
 typedef uint16_t u16, u10, u14;
+typedef uint64_t u40;
 
 #define min(a, b) ((a) < (b) ? (a) : (b))
 #define usizeof(x) (unsigned)sizeof(x) // part of 64bit supports.
@@ -72,50 +75,60 @@ printf (VTRR "ASSERT" VTO ": " #expr " [%s]" "\n", __func__); \
 ///////////////////////////////////////////////////////////////
 // endian portability
 
-//static u32 load_le32 (const void *src)
+static void store_le40 (void *dst, u40 val)
+{
+#if __BYTE_ORDER == __LITTLE_ENDIAN
+#else
+	val =         0xff   & val >> 24
+	    |       0xff00   & val >> 8
+	    |     0xff0000   & val << 8
+	    |   0xff000000U  & val << 24
+	    | 0xff00000000UL & val;
+#endif
+	*(u32 *)dst = (u32)val;
+	*((u8 *)dst +4) = (u8)(val >> 32);
+}
+
+//static u40 load_le40 (const void *src)
 //{
-//u32 val
-//	= *(const u32 *)src;
+//u40 val
+//	= *(const u32 *)src
+//	| (u40)*((const u8 *)src +4) << 32;
 //#if __BYTE_ORDER == __LITTLE_ENDIAN
 //#else
-//	val =       0xff  & val >> 24
-//	    |     0xff00  & val >> 8
-//	    |   0xff0000  & val << 8
-//	    | 0xff000000U & val << 24;
+//	val =         0xff   & val >> 24
+//	    |       0xff00   & val >> 8
+//	    |     0xff0000   & val << 8
+//	    |   0xff000000U  & val << 24
+//	    | 0xff00000000UL & val;
 //#endif
 //	return val;
 //}
 
-//static u16 load_le16 (const void *src)
-//{
-//u16 val
-//	= *(const u16 *)src;
-//#if __BYTE_ORDER == __LITTLE_ENDIAN
-//#else
-//	val =   0xff & val >> 8
-//	    | 0xff00 & val << 8;
-//#endif
-//	return val;
-//}
+static void store_le24 (void *dst, u24 val)
+{
+#if __BYTE_ORDER == __LITTLE_ENDIAN
+#else
+	val =         0xff   & val >> 8
+	    |       0xff00   & val << 8
+	    |     0xff0000   & val;
+#endif
+	*(u16 *)dst = (u16)val;
+	*((u8 *)dst +2) = (u8)(val >> 16);
+}
 
 //static u24 load_le24 (const void *src)
 //{
-//const u8 *p
-//	= (const u8 *)src;
+//u24 val
+//	= *(const u16 *)src
+//	| (u24)*((const u8 *)src +2) << 16;
 //#if __BYTE_ORDER == __LITTLE_ENDIAN
-//	return p[2]<<16|p[1]<<8|p[0];
 //#else
-//	return p[0]<<16|p[1]<<8|p[2];
+//	val =         0xff   & val >> 8
+//	    |       0xff00   & val << 8
+//	    |     0xff0000   & val;
 //#endif
-//}
-
-//static void store_be24 (void *dst, u24 val)
-//{
-//u8 *p
-//	= (u8 *)dst;
-//	p[0] = (u8)(0xff & val >> 16);
-//	p[1] = (u8)(0xff & val >> 8 );
-//	p[2] = (u8)(0xff & val      );
+//	return val;
 //}
 
 ///////////////////////////////////////////////////////////////
@@ -157,7 +170,7 @@ typedef union {
 
 typedef struct {
 	u8 *heap;
-	u24 heap_used;
+	u40 heap_used;
 	u24 y_end;
 	struct {
 		unsigned addr;
@@ -247,43 +260,51 @@ u10 cols
 
 /* @retval <= m_->heap_used: success,
             > m_->heap_used: error */
-static unsigned _seek_forward (unsigned addr, u24 y,
-                               u24 plus_goal, METRICS *dst)
+static u40 _seek_forward (u40 addr, u24 y,
+                          u24 plus_goal, METRICS *dst)
 {
 text_backlog_s *m_ = (text_backlog_s *)&s_singlton;
 
-caller_bug(addr <= m_->heap_used)
-caller_bug(y +plus_goal <= m_->y_end)
+caller_bug(addr < m_->heap_used)
+caller_bug(y +plus_goal < m_->y_end)
 u24 y_goal
 	= y +plus_goal;
-const unsigned SEEK_FAILED
+const u40 SEEK_FAILED
 	= m_->heap_used +1;
 
-METRICS h1h2h3 = { .header_len = 0, }; // safety
-header1 h1; header2 h2; header3 h3;
+METRICS h1h2h3; header1 h1; header2 h2; header3 h3;
 const u8 *p
 	= &m_->heap[addr];
-	for (; y < y_goal; ++y) {
-		// scan header
-data_bug(p < m_->heap +m_->heap_used)
-		h1.packed = *p++;
-data_bug(!h1.has_header2 || p < m_->heap +m_->heap_used)
-		h2.packed = !(h1.has_header2) ? 0 : *p++;
-data_bug(!h2.has_header3 || p < m_->heap +m_->heap_used)
-		h3.packed = !(h2.has_header3) ? 0 : *p++;
+
+	h1h2h3.header_len = 0;
+	while (1) {
+		// scan header for metrics
+data_bug(p +2 <= m_->heap +m_->heap_used) // NOTE: (*2)
+		h1.packed = p[0];
+		h2.packed = !(h1.has_header2) ? 0 : p[1];
+data_bug(!(h2.has_header3) ||
+         p +6 <= m_->heap +m_->heap_used) // NOTE: (*3)
+		h3.packed = !(h2.has_header3) ? 0 : p[2];
 		_calc_metrics (h1.packed, h2.packed, h3.packed, &h1h2h3);
-data_bug(p +h1h2h3.body_len +h1h2h3.footer_len <= m_->heap +m_->heap_used)
-		// move to the top of header
+
+		if (! (y < y_goal))
+			break;
+
+		// move to next
+		p += h1h2h3.header_len;
 		p += h1h2h3.body_len;
 		p += h1h2h3.footer_len;
+data_bug(p <= m_->heap +m_->heap_used)
+		++y;
 	}
 
-flow_bug(0 < h1h2h3.header_len)
-	if (! (0 < h1h2h3.header_len))
+u1 calc_metrics_failed
+	= !(0 < h1h2h3.header_len) ? TRUE : FALSE;
+	if (calc_metrics_failed)
 		return SEEK_FAILED;
 
-unsigned found_addr
-	= (unsigned)(p -m_->heap);
+u40 found_addr
+	= (u40)(p -m_->heap);
 	if (dst)
 		*dst = h1h2h3;
 	return found_addr;
@@ -291,8 +312,8 @@ unsigned found_addr
 
 /* @retval <= m_->heap_used: success,
             > m_->heap_used: error */
-static unsigned _seek_backward (unsigned addr, u24 y,
-                                u24 minus_goal, METRICS *dst)
+static u40 _seek_backward (u40 addr, u24 y,
+                           u24 minus_goal, METRICS *dst)
 {
 text_backlog_s *m_ = (text_backlog_s *)&s_singlton;
 
@@ -301,34 +322,39 @@ caller_bug(y <= m_->y_end)
 caller_bug(minus_goal <= y)
 u24 y_goal
 	= y -minus_goal;
-const unsigned SEEK_FAILED
+const u40 SEEK_FAILED
 	= m_->heap_used +1;
 
-METRICS h1h2h3 = { .header_len = 0, }; // safety
-header1 h1; header2 h2; header3 h3;
+METRICS h1h2h3; header1 h1; header2 h2; header3 h3;
 const u8 *p
 	= &m_->heap[addr];
+
+caller_bug(0 < minus_goal) // == (y_goal < y)
+	h1h2h3.header_len = 0;
 	for (; y_goal < y; --y) {
-		// scan footer (= header)
-data_bug(m_->heap < p)
-		h1.packed = *--p;
-data_bug(!h1.has_header2 || m_->heap < p)
-		h2.packed = !(h1.has_header2) ? 0 : *--p;
-data_bug(!h2.has_header3 || m_->heap < p)
-		h3.packed = !(h2.has_header3) ? 0 : *--p;
+		// scan footer (= header) for metrics
+data_bug(m_->heap +2 <= p) // NOTE: (*2)
+		h1.packed = p[-1];
+		h2.packed = !(h1.has_header2) ? 0 : p[-2];
+data_bug(!(h2.has_header3) ||
+         m_->heap +6 <= p) // NOTE: (*3)
+		h3.packed = !(h2.has_header3) ? 0 : p[-3];
 		_calc_metrics (h1.packed, h2.packed, h3.packed, &h1h2h3);
-data_bug(m_->heap +h1h2h3.header_len +h1h2h3.body_len <= p)
-		// move to the top of header
+
+		// move to top of header (= end of footer on previous one)
+		p -= h1h2h3.footer_len;
 		p -= h1h2h3.body_len;
 		p -= h1h2h3.header_len;
+data_bug(m_->heap <= p)
 	}
 
-flow_bug(0 < h1h2h3.header_len)
-	if (! (0 < h1h2h3.header_len))
+u1 calc_metrics_failed
+	= !(0 < h1h2h3.header_len) ? TRUE : FALSE;
+	if (calc_metrics_failed)
 		return SEEK_FAILED;
 
-unsigned found_addr
-	= (unsigned)(p -m_->heap);
+u40 found_addr
+	= (u40)(p -m_->heap);
 	if (dst)
 		*dst = h1h2h3;
 	return found_addr;
@@ -336,37 +362,33 @@ unsigned found_addr
 
 /* @retval <= m_->heap_used: success,
             > m_->heap_used: error */
-static unsigned _seek (u24 y_goal, METRICS *dst)
+static u40 _seek (u24 y_goal, METRICS *dst)
 {
 text_backlog_s *m_ = (text_backlog_s *)&s_singlton;
 
-flow_bug(y_goal <= m_->y_end)
-const unsigned SEEK_FAILED
+flow_bug(y_goal < m_->y_end)
+const u40 SEEK_FAILED
 	= m_->heap_used +1;
 
-unsigned found_addr;
-	if (! (y_goal <= m_->y_end))
+u40 found_addr;
+	if (! (y_goal < m_->y_end))
 		found_addr = SEEK_FAILED;
 	else if (y_goal < m_->last_seeked.y) {
-#if 0
 		if (y_goal < m_->last_seeked.y -y_goal)
 			found_addr = _seek_forward (0, 0, y_goal, dst);
 		else
-#endif // TODO: _seek_forward() test
 			found_addr = _seek_backward (m_->last_seeked.addr,
 			                             m_->last_seeked.y,
 			                             m_->last_seeked.y -y_goal,
 			                             dst);
 	}
 	else {
-#if 0
 		if (y_goal -m_->last_seeked.y < m_->y_end -y_goal)
 			found_addr = _seek_forward (m_->last_seeked.addr,
 			                            m_->last_seeked.y,
 			                            y_goal -m_->last_seeked.y,
 			                            dst);
 		else
-#endif // TODO: _seek_forward() test
 			found_addr = _seek_backward (m_->heap_used,
 			                             m_->y_end,
 			                             m_->y_end -y_goal,
@@ -425,7 +447,7 @@ u10 x, cols
 	// convert caller input to header(footer) and body
 header1 h1 = {0}; header2 h2 = {0}; header3 h3 = {0};
 unexpected(cols <= 0x3ff)
-	cols = min(cols, 0x3ff); // PENDING: (*2)
+	cols = min(cols, 0x3ff); // PENDING: (*4)
 	h1.len_b6to0 = 0x7f & cols;
 
 u10 first_zero
@@ -501,11 +523,11 @@ unsigned adding
 	+ h1h2h3.footer_len;
 
 	// .heap[] ensuring memory
-unsigned allocated
-	= pow2_ge(m_->heap_used);
+u40 allocated
+	= pow2_ge64(m_->heap_used);
 	if (allocated < m_->heap_used +adding) {
-unsigned n
-		= pow2_ge(m_->heap_used +adding);
+u40 n
+		= pow2_ge64(m_->heap_used +adding);
 flow_bug(0 < m_->heap_used && m_->heap
      ||  0 == m_->heap_used && NULL == m_->heap)
 		if (m_->heap)
@@ -605,7 +627,7 @@ caller_bug(y < m_->y_end)
 		return false;
 
 	// data seeking
-METRICS h1h2h3; unsigned found_addr
+METRICS h1h2h3; u40 found_addr
 	= _seek (y, &h1h2h3);
 u1 seek_err
 	= !(found_addr <= m_->heap_used) ? TRUE : FALSE;
@@ -750,12 +772,56 @@ u24 cl24
 	return true;
 }
 
+static bool _save (int fd, u40 *total_written)
+{
+text_backlog_s *m_ = (text_backlog_s *)&s_singlton;
+
+unsigned header_sent = 0; u40 sent = 0;
+u8 header[8];
+	do {
+		// header
+		store_le40 (header +0, m_->heap_used);
+		store_le24 (header +5, m_->y_end);
+ssize_t written
+		= write (fd, header, usizeof(header));
+		if (! (usizeof(header) == written))
+			break;
+		header_sent += written;
+
+		// body
+		if (! (m_->heap && 0 < m_->heap_used))
+			break;
+		do {
+ssize_t written
+			= write (fd, m_->heap +sent, m_->heap_used -sent);
+			if (0 <= written)
+				sent += written;
+			else if (! (-1 == written && EAGAIN == errno))
+				break;
+		} while (sent < m_->heap_used);
+	} while (0);
+
+	if (total_written)
+		*total_written = header_sent +sent;
+
+u1 aborted
+	= (header_sent < usizeof(header) ||
+	   m_->heap && sent < m_->heap_used) ? TRUE : FALSE;
+	if (aborted) {
+printf ("unexpected error: !write() @err=%d" "\n",
+        errno); // TODO: (*5)
+		return false;
+	}
+	return true;
+}
+
 ///////////////////////////////////////////////////////////////
 // readability sugar
 
 static const READABILITY_SUGAR_TEXT_BACKLOG _text_backlog = {
 	.add = _add,
 	.get = _get,
+	.save = _save,
 };
 const READABILITY_SUGAR_TEXT_BACKLOG *text_backlog = &_text_backlog;
 
@@ -772,6 +838,18 @@ const READABILITY_SUGAR_TEXT_BACKLOG *text_backlog = &_text_backlog;
       + u10*3(bgcl3to24)
       = u10*10.125 > u13 < u14
 
-   PENDING: (*2)
+   NOTE: (*2)
+   2 bytes available because even zero length line
+   has header1 and footer1 at least.
+
+   NOTE: (*3)
+   6 bytes available because existance of header3 or footer3
+   means existance of header1/2/3 and footer1/2/3 at least.
+
+   PENDING: (*4)
    1024 over letters (= 8x16 font on 8192xH over display) is
-   unexpected. */
+   unexpected.
+
+	TODO: (*5)
+	User should be given error message through status bar.
+ */
