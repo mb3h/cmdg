@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/src/pseudo_vt100.h
+ *
+ * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #ifndef PSEUDO_VT100_H_INCLUDED__
 #define PSEUDO_VT100_H_INCLUDED__
 

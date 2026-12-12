@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/obsolete/mediator.cpp
+ *
+ * Copyright (C) 2014-2015, 2019-2023  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #include <gtk/gtk.h>
 
 #include <stdint.h>

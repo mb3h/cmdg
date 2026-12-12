@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/pending/sha1.hpp
+ *
+ * Copyright (C) 2014-2015, 2019-2023  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #ifndef SHA1_HPP_INCLUDED__
 #define SHA1_HPP_INCLUDED__
 

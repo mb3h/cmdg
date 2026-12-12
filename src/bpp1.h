@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/src/bpp1.h
+ *
+ * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 /* TODO: right 1-bit coding and testing
    These are fake codes copied from "bpp8".
   (any 1-bit coding of memory layout, bit operation and stuff

@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/pending/ssh2const.h
+ *
+ * Copyright (C) 2014-2015, 2019-2023  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #ifndef SSH2_CONST_H_INCLUDED__
 #define SSH2_CONST_H_INCLUDED__
 

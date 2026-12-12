@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/src/vt100_parser.c
+ *
+ * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #define _POSIX_C_SOURCE 200809L /* POSIX.1-2008 dprintf
 #define _POSIX_C_SOURCE 200112L    POSIX.1-2001 strtoul
 #define _POSIX_C_SOURCE 199309L    POSIX.1b-1993 nanosleep */

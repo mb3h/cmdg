@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/obsolete/core/pixel_stream_calc_dirty.h
+ *
+ * Copyright (C) 2014-2015, 2019-2023  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #ifndef PIXEL_STREAM_CALC_DIRTY_H_INCLUDED__
 #define PIXEL_STREAM_CALC_DIRTY_H_INCLUDED__
 

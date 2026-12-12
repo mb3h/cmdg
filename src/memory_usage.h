@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/src/memory_usage.h
+ *
+ * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #ifndef MEMORY_USAGE_H_INCLUDED__
 #define MEMORY_USAGE_H_INCLUDED__
 

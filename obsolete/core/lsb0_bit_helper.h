@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/obsolete/core/lsb0_bit_helper.h
+ *
+ * Copyright (C) 2014-2015, 2019-2023  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #ifndef LSB0_BIT_HELPER_H_INCLUDED__
 #define LSB0_BIT_HELPER_H_INCLUDED__
 

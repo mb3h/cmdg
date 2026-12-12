@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/obsolete/GVRAM.hpp
+ *
+ * Copyright (C) 2014-2015, 2019-2023  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #ifndef GVRAM_H_INCLUDED__
 #define GVRAM_H_INCLUDED__
 

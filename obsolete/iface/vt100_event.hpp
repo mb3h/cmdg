@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/obsolete/iface/vt100_event.hpp
+ *
+ * Copyright (C) 2014-2015, 2019-2023  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #ifndef VT100_EVENT_H_INCLUDED__
 #define VT100_EVENT_H_INCLUDED__
 

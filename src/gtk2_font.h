@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/src/gtk2_font.h
+ *
+ * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #ifndef GTK2_FONT_H_INCLUDED__
 #define GTK2_FONT_H_INCLUDED__
 

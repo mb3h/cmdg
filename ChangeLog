@@ -4,6 +4,11 @@
 	           build setting (configure.ac Makefile.am ...) fixing only.
 	        2) Date was written on GMT(+0000).
 
+2026-12-12  mb3h
+
+	Also adding license description at the top of each source files.
+	* (most of files): (Modified)
+
 2026-10-30  mb3h
 
 	infinite backlog (as much as memory limited)

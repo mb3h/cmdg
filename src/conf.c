@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/src/conf.c
+ *
+ * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #define _POSIX_C_SOURCE 200809 // strdup (>= 200809) strtoul (>= 200112)
 #include <features.h>
 #include <stdint.h>

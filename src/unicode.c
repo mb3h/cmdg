@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/src/unicode.c
+ *
+ * Copyright (C) 2014-2015, 2019-2023, 2026  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 #define _XOPEN_SOURCE 600 // SUSv3 (includes POSIX.1-2001) wcwidth
 #include <features.h>
 #include <stdint.h>

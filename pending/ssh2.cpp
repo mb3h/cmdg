@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0 */
+/*
+ *  cmdg/pending/ssh2.cpp
+ *
+ * Copyright (C) 2014-2015, 2019-2023  mb3h
+ * (This code is a part of the "cmdg" project.)
+ */
 /* TODO: split 'ssh-rsa' logic from user authentication code,
          and add 'ssh-ed25519' logic.
  */
